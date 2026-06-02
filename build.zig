@@ -137,6 +137,46 @@ pub fn build(b: *std.Build) void {
     const run_lua_test_step = b.step("run-lua-test", "Run the lua test program");
     run_lua_test_step.dependOn(&run_lua_test.step);
 
+    const lua_load_cmodule_exe = b.addExecutable(.{
+        .name = "lua_load_cmodule",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/lua_load_cmodule.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "zlua", .module = lua_dep.module("zlua") },
+                .{ .name = "soap", .module = soap_mod },
+                .{ .name = "cwmp", .module = cwmp_mod },
+                .{ .name = "lua", .module = lua_mod },
+            },
+        }),
+    });
+    b.installArtifact(lua_load_cmodule_exe);
+
+    const run_lua_load_cmodule = b.addRunArtifact(lua_load_cmodule_exe);
+    const run_lua_load_cmodule_step = b.step("lua-load-cmodule", "Load the C module");
+    run_lua_load_cmodule_step.dependOn(&run_lua_load_cmodule.step);
+
+    const precondition_eval_test_exe = b.addExecutable(.{
+        .name = "precondition_eval_test",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/precondition_eval_test.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "zlua", .module = lua_dep.module("zlua") },
+                .{ .name = "soap", .module = soap_mod },
+                .{ .name = "cwmp", .module = cwmp_mod },
+                .{ .name = "lua", .module = lua_mod },
+            },
+        }),
+    });
+    b.installArtifact(precondition_eval_test_exe);
+
+    const run_precondition_eval_test = b.addRunArtifact(precondition_eval_test_exe);
+    const run_precondition_eval_test_step = b.step("eval-pre-condition", "Evaluate Pre Condition");
+    run_precondition_eval_test_step.dependOn(&run_precondition_eval_test.step);
+
     // This declares intent for the executable to be installed into the
     // install prefix when running `zig build` (i.e. when executing the default
     // step). By default the install prefix is `zig-out/` but can be overridden

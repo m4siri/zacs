@@ -289,4 +289,3 @@ pub fn main(init: std.process.Init) !void {
     const msg = try std.fmt.bufPrint(&buf, "[host] script finished with status: {}\n", .{status});
     try stdout.writeStreamingAll(init.io, msg);
 }
-

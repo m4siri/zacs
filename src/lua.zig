@@ -8,6 +8,64 @@ const SoapBody = soap.SoapBody;
 const cwmpRPC = cwmp.cwmpRPC;
 const cwmpModel = cwmp.cwmpModel;
 
+pub fn initLua(allocator: std.mem.Allocator) !*Lua {
+    var lua = try Lua.init(allocator);
+    lua.openBase();
+    lua.openLibs();
+
+    _ = setup_paths(lua);
+
+    lua.pushFunction(zlua.wrap(getParameterValues));
+    lua.setGlobal("getParameterValues");
+
+    lua.pushFunction(zlua.wrap(setParameterValues));
+    lua.setGlobal("setParameterValues");
+
+    lua.pushFunction(zlua.wrap(getParameterValuesMulti));
+    lua.setGlobal("getParameterValuesMulti");
+
+    lua.pushFunction(zlua.wrap(setParameterValuesMulti));
+    lua.setGlobal("setParameterValuesMulti");
+
+    lua.pushFunction(zlua.wrap(addObject));
+    lua.setGlobal("addObject");
+
+    lua.pushFunction(zlua.wrap(deleteObject));
+    lua.setGlobal("deleteObject");
+
+    lua.pushFunction(zlua.wrap(scheduleInform));
+    lua.setGlobal("scheduleInform");
+
+    lua.pushFunction(zlua.wrap(getParameterNames));
+    lua.setGlobal("getParameterNames");
+
+    lua.pushFunction(zlua.wrap(getParameterAttributes));
+    lua.setGlobal("getParameterAttributes");
+
+    lua.pushFunction(zlua.wrap(getParameterAttributesMulti));
+    lua.setGlobal("getParameterAttributesMulti");
+
+    lua.pushFunction(zlua.wrap(setParameterAttributes));
+    lua.setGlobal("setParameterAttributes");
+
+    lua.pushFunction(zlua.wrap(setParameterAttributesMulti));
+    lua.setGlobal("setParameterAttributesMulti");
+
+    return lua;
+}
+
+fn setup_paths(lua: *Lua) void {
+    _ = lua.getGlobal("package");
+
+    _ = lua.pushString("/Users/siri/zacs/?.lua;/tmp/?.lua;;");
+    _ = lua.setField(-2, "path");
+
+    _ = lua.pushString("/nix/store/bnlzv65yjh1j81mjnnfh8xing3a20kqz-luajit2.1-lua-cjson-2.1.0.10-1/lib/lua/5.1/?.so;;");
+    _ = lua.setField(-2, "cpath");
+
+    lua.pop(1);
+}
+
 fn getParameterValuesGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
     const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
@@ -774,49 +832,6 @@ pub fn pushErrorMessage(lua: *Lua, err: []const u8) i32 {
     lua.pushNil();
     _ = lua.pushString(err);
     return 2;
-}
-
-pub fn initLua(allocator: std.mem.Allocator) !*Lua {
-    var lua = try Lua.init(allocator);
-    lua.openBase();
-
-    lua.pushFunction(zlua.wrap(getParameterValues));
-    lua.setGlobal("getParameterValues");
-
-    lua.pushFunction(zlua.wrap(setParameterValues));
-    lua.setGlobal("setParameterValues");
-
-    lua.pushFunction(zlua.wrap(getParameterValuesMulti));
-    lua.setGlobal("getParameterValuesMulti");
-
-    lua.pushFunction(zlua.wrap(setParameterValuesMulti));
-    lua.setGlobal("setParameterValuesMulti");
-
-    lua.pushFunction(zlua.wrap(addObject));
-    lua.setGlobal("addObject");
-
-    lua.pushFunction(zlua.wrap(deleteObject));
-    lua.setGlobal("deleteObject");
-
-    lua.pushFunction(zlua.wrap(scheduleInform));
-    lua.setGlobal("scheduleInform");
-
-    lua.pushFunction(zlua.wrap(getParameterNames));
-    lua.setGlobal("getParameterNames");
-
-    lua.pushFunction(zlua.wrap(getParameterAttributes));
-    lua.setGlobal("getParameterAttributes");
-
-    lua.pushFunction(zlua.wrap(getParameterAttributesMulti));
-    lua.setGlobal("getParameterAttributesMulti");
-
-    lua.pushFunction(zlua.wrap(setParameterAttributes));
-    lua.setGlobal("setParameterAttributes");
-
-    lua.pushFunction(zlua.wrap(setParameterAttributesMulti));
-    lua.setGlobal("setParameterAttributesMulti");
-
-    return lua;
 }
 
 test "lua getParameterValues" {

@@ -1,0 +1,10 @@
+[[script]]
+path = './scripts/update.lua'
+events = 'any("0 BOOTSTRAP","1 INFORM", not("8 DOWNLOAD"))'
+precondition = 'contains(Internet.Device,"FTP")'
+
+
+
+
+
+
