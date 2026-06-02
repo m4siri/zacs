@@ -1,0 +1,7 @@
+zig-pkg/
+.zig-cache/
+zig-out/
+modules/lua-cwmp/target/
+modules/vm/target/
+test-http/
+*/**/*.so
