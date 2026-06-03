@@ -1,10 +1,21 @@
 [[script]]
-path = './scripts/update.lua'
-events = 'any("0 BOOTSTRAP","1 INFORM", not("8 DOWNLOAD"))'
-precondition = 'contains(Internet.Device,"FTP")'
-
-
-
-
-
-
+name = "non-alcl-devices"
+priority = 100
+path = "/etc/zacs/modules/sync.lua"
+# evaluated based on values available on the Inform RPC is used.
+pre-condition = """
+  all(
+    eq(Event.EventCode, "0 BOOTSTRAP")
+    not(startsWith(DeviceId.SerialNumber,"ALCL"))
+   )
+"""
+# evaluated based on the values retrived using GetParameterValues RPC.
+condition = """
+  all(
+    eq(InternetGatewayDevice.DeviceInfo.SoftwareVersion,"12345678"),
+    any(
+      contains(InternetGatewayDevice.DeviceInfo.ProductClass,"GLM"),
+      endsWith(InternetGatewayDevice.DeviceInfo.SerialNumber,"78"),
+    )
+  )
+“”“
