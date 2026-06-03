@@ -1493,3 +1493,122 @@ test "serialize GetParameterAttributesResponse" {
     ;
     try std.testing.expectEqualStrings(expected, output);
 }
+
+test "serialize Download" {
+    const cwmpRPC = cwmp.cwmpRPC;
+
+    const dl = cwmpRPC.Download{
+        .command_key = "dl-key-001",
+        .file_type = "1 Firmware Upgrade Image",
+        .url = "http://example.com/firmware.bin",
+        .username = "admin",
+        .password = "secret",
+        .file_size = 1048576,
+        .target_file_name = "firmware.bin",
+        .delay_seconds = 30,
+        .success_url = "http://example.com/success",
+        .failure_url = "http://example.com/failure",
+    };
+
+    var bytes: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer bytes.deinit();
+    var xml_writer: xml.Writer = .init(std.testing.allocator, &bytes.writer, .{ .indent = "  " });
+    defer xml_writer.deinit();
+
+    try cwmpRPC.encodeDownload(&xml_writer, dl);
+
+    const output = bytes.written();
+    const expected =
+        \\<Download>
+        \\  <CommandKey>dl-key-001</CommandKey>
+        \\  <FileType>1 Firmware Upgrade Image</FileType>
+        \\  <URL>http://example.com/firmware.bin</URL>
+        \\  <Username>admin</Username>
+        \\  <Password>secret</Password>
+        \\  <FileSize>1048576</FileSize>
+        \\  <TargetFileName>firmware.bin</TargetFileName>
+        \\  <DelaySeconds>30</DelaySeconds>
+        \\  <SuccessURL>http://example.com/success</SuccessURL>
+        \\  <FailureURL>http://example.com/failure</FailureURL>
+        \\</Download>
+    ;
+    try std.testing.expectEqualStrings(expected, output);
+}
+
+test "deserialize body - Download" {
+    const input =
+        \\<?xml version="1.0" encoding="UTF-8"?>
+        \\<soap:Envelope
+        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
+        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
+        \\  <soap:Header/>
+        \\  <soap:Body>
+        \\    <cwmp:Download>
+        \\      <CommandKey>dl-key-001</CommandKey>
+        \\      <FileType>1 Firmware Upgrade Image</FileType>
+        \\      <URL>http://example.com/firmware.bin</URL>
+        \\      <Username>admin</Username>
+        \\      <Password>secret</Password>
+        \\      <FileSize>1048576</FileSize>
+        \\      <TargetFileName>firmware.bin</TargetFileName>
+        \\      <DelaySeconds>30</DelaySeconds>
+        \\      <SuccessURL>http://example.com/success</SuccessURL>
+        \\      <FailureURL>http://example.com/failure</FailureURL>
+        \\    </cwmp:Download>
+        \\  </soap:Body>
+        \\</soap:Envelope>
+    ;
+    var buffer: [input.len]u8 = input.*;
+    var reader: std.Io.Reader = .fixed(&buffer);
+    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
+    defer env.deinit();
+
+    const body = env.body orelse return error.MissingBody;
+    switch (body) {
+        .Download => |rpc| {
+            try std.testing.expectEqualStrings("dl-key-001", rpc.command_key);
+            try std.testing.expectEqualStrings("1 Firmware Upgrade Image", rpc.file_type);
+            try std.testing.expectEqualStrings("http://example.com/firmware.bin", rpc.url);
+            try std.testing.expectEqualStrings("admin", rpc.username);
+            try std.testing.expectEqualStrings("secret", rpc.password);
+            try std.testing.expectEqual(@as(u32, 1048576), rpc.file_size);
+            try std.testing.expectEqualStrings("firmware.bin", rpc.target_file_name);
+            try std.testing.expectEqual(@as(u32, 30), rpc.delay_seconds);
+            try std.testing.expectEqualStrings("http://example.com/success", rpc.success_url);
+            try std.testing.expectEqualStrings("http://example.com/failure", rpc.failure_url);
+        },
+        else => return error.UnexpectedBody,
+    }
+}
+
+test "deserialize body - DownloadResponse" {
+    const input =
+        \\<?xml version="1.0" encoding="UTF-8"?>
+        \\<soap:Envelope
+        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
+        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
+        \\  <soap:Header/>
+        \\  <soap:Body>
+        \\    <cwmp:DownloadResponse>
+        \\      <Status>0</Status>
+        \\      <StartTime>2024-01-15T10:30:00</StartTime>
+        \\      <CompleteTime>2024-01-15T10:35:00</CompleteTime>
+        \\    </cwmp:DownloadResponse>
+        \\  </soap:Body>
+        \\</soap:Envelope>
+    ;
+    var buffer: [input.len]u8 = input.*;
+    var reader: std.Io.Reader = .fixed(&buffer);
+    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
+    defer env.deinit();
+
+    const body = env.body orelse return error.MissingBody;
+    switch (body) {
+        .DownloadResponse => |rpc| {
+            try std.testing.expectEqual(@as(u32, 0), rpc.status);
+            try std.testing.expectEqualStrings("2024-01-15T10:30:00", rpc.start_time);
+            try std.testing.expectEqualStrings("2024-01-15T10:35:00", rpc.complete_time);
+        },
+        else => return error.UnexpectedBody,
+    }
+}

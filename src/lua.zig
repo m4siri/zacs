@@ -51,6 +51,9 @@ pub fn initLua(allocator: std.mem.Allocator) !*Lua {
     lua.pushFunction(zlua.wrap(setParameterAttributesMulti));
     lua.setGlobal("setParameterAttributesMulti");
 
+    lua.pushFunction(zlua.wrap(download));
+    lua.setGlobal("download");
+
     return lua;
 }
 
@@ -689,6 +692,80 @@ fn setParameterAttributesMulti(lua: *Lua) !i32 {
     return lua.yield(1);
 }
 
+fn downloadGc(lua: *Lua) i32 {
+    const allocator = lua.allocator();
+    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
+    switch (rpc.*) {
+        .Download => |*dl| {
+            allocator.free(dl.command_key);
+            allocator.free(dl.file_type);
+            allocator.free(dl.url);
+            allocator.free(dl.username);
+            allocator.free(dl.password);
+            allocator.free(dl.target_file_name);
+            allocator.free(dl.success_url);
+            allocator.free(dl.failure_url);
+        },
+        else => {},
+    }
+    return 0;
+}
+
+fn download(lua: *Lua) !i32 {
+    const command_key = try lua.toString(1);
+    const file_type = try lua.toString(2);
+    const url = try lua.toString(3);
+    const username = try lua.toString(4);
+    const password = try lua.toString(5);
+    const file_size = try lua.toInteger(6);
+    const target_file_name = try lua.toString(7);
+    const delay_seconds = try lua.toInteger(8);
+    const success_url = try lua.toString(9);
+    const failure_url = try lua.toString(10);
+
+    const rpc = lua.newUserdata(SoapBody);
+    errdefer lua.pop(1);
+
+    const allocator = lua.allocator();
+
+    const duped_command_key = try allocator.dupe(u8, command_key);
+    errdefer allocator.free(duped_command_key);
+    const duped_file_type = try allocator.dupe(u8, file_type);
+    errdefer allocator.free(duped_file_type);
+    const duped_url = try allocator.dupe(u8, url);
+    errdefer allocator.free(duped_url);
+    const duped_username = try allocator.dupe(u8, username);
+    errdefer allocator.free(duped_username);
+    const duped_password = try allocator.dupe(u8, password);
+    errdefer allocator.free(duped_password);
+    const duped_target_file_name = try allocator.dupe(u8, target_file_name);
+    errdefer allocator.free(duped_target_file_name);
+    const duped_success_url = try allocator.dupe(u8, success_url);
+    errdefer allocator.free(duped_success_url);
+    const duped_failure_url = try allocator.dupe(u8, failure_url);
+    errdefer allocator.free(duped_failure_url);
+
+    rpc.* = SoapBody{ .Download = cwmpRPC.Download{
+        .command_key = duped_command_key,
+        .file_type = duped_file_type,
+        .url = duped_url,
+        .username = duped_username,
+        .password = duped_password,
+        .file_size = @intCast(file_size),
+        .target_file_name = duped_target_file_name,
+        .delay_seconds = @intCast(delay_seconds),
+        .success_url = duped_success_url,
+        .failure_url = duped_failure_url,
+    } };
+
+    lua.newTable();
+    lua.pushFunction(zlua.wrap(downloadGc));
+    lua.setField(-2, "__gc");
+    lua.setMetatable(-2);
+
+    return lua.yield(1);
+}
+
 pub fn pushResponse(lua: *Lua, body: SoapBody) !i32 {
     switch (body) {
         .GetRPCMethodsResponse => |rpc| {
@@ -775,6 +852,16 @@ pub fn pushResponse(lua: *Lua, body: SoapBody) !i32 {
                 lua.setField(-2, "access_list");
                 lua.setTable(-3);
             }
+            return 1;
+        },
+        .DownloadResponse => |rpc| {
+            lua.newTable();
+            lua.pushInteger(@intCast(rpc.status));
+            lua.setField(-2, "status");
+            _ = lua.pushString(rpc.start_time);
+            lua.setField(-2, "start_time");
+            _ = lua.pushString(rpc.complete_time);
+            lua.setField(-2, "complete_time");
             return 1;
         },
         else => return error.UnexpectedBody,
@@ -1477,4 +1564,62 @@ test "lua pushResponse GetParameterAttributesResponse" {
     const access = try lua.toString(-1);
     try std.testing.expectEqualStrings("Subscriber", access);
     lua.pop(3);
+}
+
+test "lua download" {
+    var lua = try initLua(std.testing.allocator);
+    defer lua.deinit();
+
+    const thread = lua.newThread();
+    thread.openBase();
+
+    _ = try thread.loadString(
+        \\ download("dl-key", "1 Firmware Upgrade Image", "http://example.com/fw.bin", "admin", "pass", 1024, "fw.bin", 10, "http://ok", "http://fail")
+    );
+
+    _ = try thread.resumeThread(0);
+
+    const user_data = try thread.toUserdata(SoapBody, -1);
+    switch (user_data.*) {
+        .Download => |dl| {
+            try std.testing.expectEqualStrings("dl-key", dl.command_key);
+            try std.testing.expectEqualStrings("1 Firmware Upgrade Image", dl.file_type);
+            try std.testing.expectEqualStrings("http://example.com/fw.bin", dl.url);
+            try std.testing.expectEqualStrings("admin", dl.username);
+            try std.testing.expectEqualStrings("pass", dl.password);
+            try std.testing.expectEqual(@as(u32, 1024), dl.file_size);
+            try std.testing.expectEqualStrings("fw.bin", dl.target_file_name);
+            try std.testing.expectEqual(@as(u32, 10), dl.delay_seconds);
+            try std.testing.expectEqualStrings("http://ok", dl.success_url);
+            try std.testing.expectEqualStrings("http://fail", dl.failure_url);
+        },
+        else => return error.UnexpectedBody,
+    }
+}
+
+test "lua pushResponse DownloadResponse" {
+    var lua = try initLua(std.testing.allocator);
+    defer lua.deinit();
+
+    const body = SoapBody{ .DownloadResponse = .{
+        .status = 0,
+        .start_time = "2024-01-15T10:30:00",
+        .complete_time = "2024-01-15T10:35:00",
+    } };
+    const n = try pushResponse(lua, body);
+    try std.testing.expectEqual(@as(i32, 1), n);
+
+    try std.testing.expect(lua.typeOf(-1) == zlua.LuaType.table);
+    _ = lua.getField(-1, "status");
+    const status = try lua.toInteger(-1);
+    try std.testing.expectEqual(@as(zlua.Integer, 0), status);
+    lua.pop(1);
+    _ = lua.getField(-1, "start_time");
+    const start_time = try lua.toString(-1);
+    try std.testing.expectEqualStrings("2024-01-15T10:30:00", start_time);
+    lua.pop(1);
+    _ = lua.getField(-1, "complete_time");
+    const complete_time = try lua.toString(-1);
+    try std.testing.expectEqualStrings("2024-01-15T10:35:00", complete_time);
+    lua.pop(1);
 }

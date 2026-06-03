@@ -52,6 +52,8 @@ pub const SoapBody = union(enum) {
     GetParameterNamesResponse: cwmpRPC.GetParameterNamesResponse,
     GetParameterAttributes: cwmpRPC.GetParameterAttributes,
     GetParameterAttributesResponse: cwmpRPC.GetParameterAttributesResponse,
+    Download: cwmpRPC.Download,
+    DownloadResponse: cwmpRPC.DownloadResponse,
     Fault: SoapFault,
 };
 
@@ -131,6 +133,20 @@ pub const Envelope = struct {
                 .GetParameterAttributesResponse => |*rpc| {
                     for (rpc.parameter_list.items) |*item| item.deinit(self.allocator);
                     rpc.parameter_list.deinit(self.allocator);
+                },
+                .Download => |*rpc| {
+                    self.allocator.free(rpc.command_key);
+                    self.allocator.free(rpc.file_type);
+                    self.allocator.free(rpc.url);
+                    self.allocator.free(rpc.username);
+                    self.allocator.free(rpc.password);
+                    self.allocator.free(rpc.target_file_name);
+                    self.allocator.free(rpc.success_url);
+                    self.allocator.free(rpc.failure_url);
+                },
+                .DownloadResponse => |*rpc| {
+                    self.allocator.free(rpc.start_time);
+                    self.allocator.free(rpc.complete_time);
                 },
                 .Fault => |*fault| {
                     fault.deinit(self.allocator);
@@ -327,6 +343,12 @@ pub const Envelope = struct {
                     } else if (std.mem.eql(u8, elem.local, "GetParameterAttributesResponse")) {
                         const rpc = try cwmpRPC.decodeGetParameterAttributesResponse(reader, self.allocator);
                         self.body = .{ .GetParameterAttributesResponse = rpc };
+                    } else if (std.mem.eql(u8, elem.local, "Download")) {
+                        const rpc = try cwmpRPC.decodeDownload(reader, self.allocator);
+                        self.body = .{ .Download = rpc };
+                    } else if (std.mem.eql(u8, elem.local, "DownloadResponse")) {
+                        const rpc = try cwmpRPC.decodeDownloadResponse(reader, self.allocator);
+                        self.body = .{ .DownloadResponse = rpc };
                     } else if (std.mem.eql(u8, elem.local, "Fault") and std.mem.eql(u8, elem.ns, SOAP_ENVELOPE)) {
                         const fault = try decodeSoapFault(reader, self.allocator);
                         self.body = .{ .Fault = fault };
@@ -506,6 +528,7 @@ fn serializeBody(writer: *xml.Writer, body: SoapBody) !void {
         .GetParameterNamesResponse => |rpc| try cwmpRPC.encodeGetParameterNamesResponse(writer, rpc),
         .GetParameterAttributes => |rpc| try cwmpRPC.encodeGetParameterAttributes(writer, rpc),
         .GetParameterAttributesResponse => |rpc| try cwmpRPC.encodeGetParameterAttributesResponse(writer, rpc),
+        .Download => |rpc| try cwmpRPC.encodeDownload(writer, rpc),
         .Fault => |fault| try serializeSoapFault(writer, fault),
         else => {},
     }
