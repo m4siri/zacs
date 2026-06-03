@@ -317,35 +317,17 @@ pub const Envelope = struct {
                     } else if (std.mem.eql(u8, elem.local, "Inform")) {
                         const rpc = try cwmpRPC.decodeInform(reader, self.allocator);
                         self.body = .{ .Inform = rpc };
-                    } else if (std.mem.eql(u8, elem.local, "InformResponse")) {
-                        const rpc = try cwmpRPC.decodeInformResponse(reader);
-                        self.body = .{ .InformResponse = rpc };
-                    } else if (std.mem.eql(u8, elem.local, "ScheduleInform")) {
-                        const rpc = try cwmpRPC.decodeScheduleInform(reader, self.allocator);
-                        self.body = .{ .ScheduleInform = rpc };
                     } else if (std.mem.eql(u8, elem.local, "ScheduleInformResponse")) {
                         self.body = .{ .ScheduleInformResponse = .{} };
-                    } else if (std.mem.eql(u8, elem.local, "SetParameterAttributes")) {
-                        const rpc = try cwmpRPC.decodeSetParameterAttributes(reader, self.allocator);
-                        self.body = .{ .SetParameterAttributes = rpc };
                     } else if (std.mem.eql(u8, elem.local, "SetParameterAttributesResponse")) {
                         const rpc = try cwmpRPC.decodeSetParameterAttributesResponse(reader);
                         self.body = .{ .SetParameterAttributesResponse = rpc };
-                    } else if (std.mem.eql(u8, elem.local, "GetParameterNames")) {
-                        const rpc = try cwmpRPC.decodeGetParameterNames(reader, self.allocator);
-                        self.body = .{ .GetParameterNames = rpc };
                     } else if (std.mem.eql(u8, elem.local, "GetParameterNamesResponse")) {
                         const rpc = try cwmpRPC.decodeGetParameterNamesResponse(reader, self.allocator);
                         self.body = .{ .GetParameterNamesResponse = rpc };
-                    } else if (std.mem.eql(u8, elem.local, "GetParameterAttributes")) {
-                        const rpc = try cwmpRPC.decodeGetParameterAttributes(reader, self.allocator);
-                        self.body = .{ .GetParameterAttributes = rpc };
                     } else if (std.mem.eql(u8, elem.local, "GetParameterAttributesResponse")) {
                         const rpc = try cwmpRPC.decodeGetParameterAttributesResponse(reader, self.allocator);
                         self.body = .{ .GetParameterAttributesResponse = rpc };
-                    } else if (std.mem.eql(u8, elem.local, "Download")) {
-                        const rpc = try cwmpRPC.decodeDownload(reader, self.allocator);
-                        self.body = .{ .Download = rpc };
                     } else if (std.mem.eql(u8, elem.local, "DownloadResponse")) {
                         const rpc = try cwmpRPC.decodeDownloadResponse(reader, self.allocator);
                         self.body = .{ .DownloadResponse = rpc };
@@ -525,9 +507,7 @@ fn serializeBody(writer: *xml.Writer, body: SoapBody) !void {
         .ScheduleInform => |rpc| try cwmpRPC.encodeScheduleInform(writer, rpc),
         .SetParameterAttributes => |rpc| try cwmpRPC.encodeSetParameterAttributes(writer, rpc),
         .GetParameterNames => |rpc| try cwmpRPC.encodeGetParameterNames(writer, rpc),
-        .GetParameterNamesResponse => |rpc| try cwmpRPC.encodeGetParameterNamesResponse(writer, rpc),
         .GetParameterAttributes => |rpc| try cwmpRPC.encodeGetParameterAttributes(writer, rpc),
-        .GetParameterAttributesResponse => |rpc| try cwmpRPC.encodeGetParameterAttributesResponse(writer, rpc),
         .Download => |rpc| try cwmpRPC.encodeDownload(writer, rpc),
         .Fault => |fault| try serializeSoapFault(writer, fault),
         else => {},

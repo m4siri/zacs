@@ -608,26 +608,6 @@ pub const cwmpRPC = struct {
         return error.InvalidChildren;
     }
 
-    pub fn decodeInformResponse(reader: *xml.Reader) !InformResponse {
-        while (true) {
-            const token = try reader.read();
-            switch (token) {
-                .element_start => {
-                    const elem = reader.elementNameNs();
-                    if (std.mem.eql(u8, elem.local, "MaxEnvelopes")) {
-                        const text = try reader.readElementText();
-                        const max_envelopes = try std.fmt.parseInt(u32, text, 10);
-                        return .{ .max_envelopes = max_envelopes };
-                    }
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        return error.InvalidChildren;
-    }
-
     pub fn encodeInformResponse(writer: *xml.Writer, rpc: InformResponse) !void {
         try writer.elementStart("InformResponse");
 
@@ -779,46 +759,6 @@ pub const cwmpRPC = struct {
         return list;
     }
 
-    pub fn decodeScheduleInform(reader: *xml.Reader, allocator: std.mem.Allocator) !ScheduleInform {
-        var command_key: ?[]const u8 = null;
-        var delay_seconds: ?u32 = null;
-        errdefer {
-            if (command_key) |ck| allocator.free(ck);
-        }
-
-        var depth: u32 = 1;
-        while (depth > 0) {
-            const token = try reader.read();
-            switch (token) {
-                .element_start => {
-                    const child = reader.elementNameNs();
-                    if (depth == 1 and child.ns.len == 0) {
-                        if (std.mem.eql(u8, child.local, "CommandKey")) {
-                            command_key = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "DelaySeconds")) {
-                            const text = try reader.readElementText();
-                            delay_seconds = try std.fmt.parseInt(u32, text, 10);
-                        } else {
-                            depth += 1;
-                        }
-                    } else {
-                        depth += 1;
-                    }
-                },
-                .element_end => {
-                    depth -= 1;
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        if (command_key == null) return error.MissingCommandKey;
-        if (delay_seconds == null) return error.MissingDelaySeconds;
-
-        return .{ .command_key = command_key.?, .delay_seconds = delay_seconds.? };
-    }
-
     pub fn decodeScheduleInformResponse() !ScheduleInformResponse {
         return .{};
     }
@@ -835,46 +775,6 @@ pub const cwmpRPC = struct {
         try writer.elementEnd();
 
         try writer.elementEnd();
-    }
-
-    pub fn decodeGetParameterNames(reader: *xml.Reader, allocator: std.mem.Allocator) !GetParameterNames {
-        var parameter_path: ?[]const u8 = null;
-        var next_level: ?bool = null;
-        errdefer {
-            if (parameter_path) |pp| allocator.free(pp);
-        }
-
-        var depth: u32 = 1;
-        while (depth > 0) {
-            const token = try reader.read();
-            switch (token) {
-                .element_start => {
-                    const child = reader.elementNameNs();
-                    if (depth == 1 and child.ns.len == 0) {
-                        if (std.mem.eql(u8, child.local, "ParameterPath")) {
-                            parameter_path = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "NextLevel")) {
-                            const text = try reader.readElementText();
-                            next_level = try parseBool(text);
-                        } else {
-                            depth += 1;
-                        }
-                    } else {
-                        depth += 1;
-                    }
-                },
-                .element_end => {
-                    depth -= 1;
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        if (parameter_path == null) return error.MissingParameterPath;
-        if (next_level == null) return error.MissingNextLevel;
-
-        return .{ .parameter_path = parameter_path.?, .next_level = next_level.? };
     }
 
     pub fn encodeScheduleInform(writer: *xml.Writer, rpc: ScheduleInform) !void {
@@ -970,25 +870,6 @@ pub const cwmpRPC = struct {
         try writer.elementEnd();
     }
 
-    pub fn decodeGetParameterAttributes(reader: *xml.Reader, allocator: std.mem.Allocator) !GetParameterAttributes {
-        while (true) {
-            const token = try reader.read();
-            switch (token) {
-                .element_start => {
-                    const elem = reader.elementNameNs();
-                    if (std.mem.eql(u8, elem.local, "ParameterNames")) {
-                        const parameter_names = try decodeStringArray(reader, allocator);
-                        return .{ .parameter_names = parameter_names };
-                    }
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        return error.InvalidChildren;
-    }
-
     pub fn decodeSetParameterAttributesResponse(reader: *xml.Reader) !SetParameterAttributesResponse {
         while (true) {
             const token = try reader.read();
@@ -1046,154 +927,7 @@ pub const cwmpRPC = struct {
 
         return error.InvalidChildren;
     }
-
-    fn decodeSetParameterAttributesStruct(reader: *xml.Reader, allocator: std.mem.Allocator) !cwmpModel.SetParameterAttributesStruct {
-        var name: ?[]const u8 = null;
-        var notification_change: ?bool = null;
-        var notification: ?u32 = null;
-        var access_list_change: ?bool = null;
-        var access_list: ?std.ArrayList([]const u8) = null;
-        errdefer {
-            if (name) |n| allocator.free(n);
-            if (access_list) |*al| {
-                for (al.items) |item| allocator.free(item);
-                al.deinit(allocator);
-            }
-        }
-
-        var depth: u32 = 1;
-        while (depth > 0) {
-            const token = try reader.read();
-            switch (token) {
-                .element_start => {
-                    const child = reader.elementNameNs();
-                    if (depth == 1 and child.ns.len == 0) {
-                        if (std.mem.eql(u8, child.local, "Name")) {
-                            name = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "NotificationChange")) {
-                            const text = try reader.readElementText();
-                            notification_change = try parseBool(text);
-                        } else if (std.mem.eql(u8, child.local, "Notification")) {
-                            const text = try reader.readElementText();
-                            notification = try std.fmt.parseInt(u32, text, 10);
-                        } else if (std.mem.eql(u8, child.local, "AccessListChange")) {
-                            const text = try reader.readElementText();
-                            access_list_change = try parseBool(text);
-                        } else if (std.mem.eql(u8, child.local, "AccessList")) {
-                            access_list = try decodeStringArray(reader, allocator);
-                        } else {
-                            depth += 1;
-                        }
-                    } else {
-                        depth += 1;
-                    }
-                },
-                .element_end => {
-                    depth -= 1;
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        if (name == null) return error.MissingName;
-        if (notification_change == null) return error.MissingNotificationChange;
-        if (notification == null) return error.MissingNotification;
-        if (access_list_change == null) return error.MissingAccessListChange;
-        if (access_list == null) return error.MissingAccessList;
-
-        return .{
-            .name = name.?,
-            .notification_change = notification_change.?,
-            .notification = notification.?,
-            .access_list_change = access_list_change.?,
-            .access_list = access_list.?,
-        };
-    }
-
-    fn decodeSetParameterAttributesList(reader: *xml.Reader, allocator: std.mem.Allocator) !std.ArrayList(cwmpModel.SetParameterAttributesStruct) {
-        const idx = reader.attributeIndexNs(SOAP_ENCODING, "arrayType") orelse {
-            return error.ExpectedAttributeArrayType;
-        };
-        const attr_value = try reader.attributeValue(idx);
-
-        const len = parseArrayLength(attr_value) orelse {
-            return error.InvalidArrayType;
-        };
-
-        var list = try std.ArrayList(cwmpModel.SetParameterAttributesStruct).initCapacity(allocator, len);
-        errdefer {
-            for (list.items) |*item| item.deinit(allocator);
-            list.deinit(allocator);
-        }
-
-        var depth: u32 = 1;
-        while (depth > 0) {
-            const inner_token = try reader.read();
-            switch (inner_token) {
-                .element_start => {
-                    const child = reader.elementNameNs();
-                    if (depth == 1 and
-                        std.mem.eql(u8, child.local, "SetParameterAttributesStruct") and
-                        child.ns.len == 0)
-                    {
-                        const spa = try decodeSetParameterAttributesStruct(reader, allocator);
-                        try list.append(allocator, spa);
-                    } else {
-                        depth += 1;
-                    }
-                },
-                .element_end => {
-                    depth -= 1;
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        if (list.items.len != len) return error.ArrayLengthMismatch;
-        return list;
-    }
-
-    pub fn decodeSetParameterAttributes(reader: *xml.Reader, allocator: std.mem.Allocator) !SetParameterAttributes {
-        var parameter_list: ?std.ArrayList(cwmpModel.SetParameterAttributesStruct) = null;
-        var parameter_key: ?[]const u8 = null;
-        errdefer {
-            if (parameter_list) |*pl| {
-                for (pl.items) |*item| item.deinit(allocator);
-                pl.deinit(allocator);
-            }
-            if (parameter_key) |pk| allocator.free(pk);
-        }
-
-        while (true) {
-            const token = try reader.read();
-            switch (token) {
-                .element_start => {
-                    const elem = reader.elementNameNs();
-                    if (elem.ns.len != 0) continue;
-                    if (std.mem.eql(u8, elem.local, "ParameterList")) {
-                        parameter_list = try decodeSetParameterAttributesList(reader, allocator);
-                    } else if (std.mem.eql(u8, elem.local, "ParameterKey")) {
-                        parameter_key = try reader.readElementTextAlloc(allocator);
-                    }
-                },
-                .element_end => {
-                    if (parameter_list != null and parameter_key != null) {
-                        return .{
-                            .parameter_list = parameter_list.?,
-                            .parameter_key = parameter_key.?,
-                        };
-                    }
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        return error.InvalidChildren;
-    }
-
+    
     fn decodeParameterInfoStruct(reader: *xml.Reader, allocator: std.mem.Allocator) !cwmpModel.ParameterInfoStruct {
         var name: ?[]const u8 = null;
         var writable: ?bool = null;
@@ -1276,35 +1010,6 @@ pub const cwmpRPC = struct {
 
         if (list.items.len != len) return error.ArrayLengthMismatch;
         return list;
-    }
-
-    pub fn encodeGetParameterNamesResponse(writer: *xml.Writer, rpc: GetParameterNamesResponse) !void {
-        try writer.elementStart("GetParameterNamesResponse");
-
-        const len = rpc.parameter_list.items.len;
-        var array_type_buf: [64]u8 = undefined;
-        const array_type = std.fmt.bufPrint(&array_type_buf, "cwmp:ParameterInfoStruct[{d}]", .{len}) catch unreachable;
-
-        try writer.elementStart("ParameterList");
-        try writer.attribute("soapenc:arrayType", array_type);
-
-        for (rpc.parameter_list.items) |pis| {
-            try writer.elementStart("ParameterInfoStruct");
-
-            try writer.elementStart("Name");
-            try writer.text(pis.name);
-            try writer.elementEnd();
-
-            try writer.elementStart("Writable");
-            try writer.text(boolStr(pis.writable));
-            try writer.elementEnd();
-
-            try writer.elementEnd();
-        }
-
-        try writer.elementEnd();
-
-        try writer.elementEnd();
     }
 
     fn decodeParameterAttributeStruct(reader: *xml.Reader, allocator: std.mem.Allocator) !cwmpModel.ParameterAttributeStruct {
@@ -1495,97 +1200,6 @@ pub const cwmpRPC = struct {
         try writer.elementEnd();
 
         try writer.elementEnd();
-    }
-
-    pub fn decodeDownload(reader: *xml.Reader, allocator: std.mem.Allocator) !Download {
-        var command_key: ?[]const u8 = null;
-        var file_type: ?[]const u8 = null;
-        var url: ?[]const u8 = null;
-        var username: ?[]const u8 = null;
-        var password: ?[]const u8 = null;
-        var file_size: ?u32 = null;
-        var target_file_name: ?[]const u8 = null;
-        var delay_seconds: ?u32 = null;
-        var success_url: ?[]const u8 = null;
-        var failure_url: ?[]const u8 = null;
-        errdefer {
-            if (command_key) |v| allocator.free(v);
-            if (file_type) |v| allocator.free(v);
-            if (url) |v| allocator.free(v);
-            if (username) |v| allocator.free(v);
-            if (password) |v| allocator.free(v);
-            if (target_file_name) |v| allocator.free(v);
-            if (success_url) |v| allocator.free(v);
-            if (failure_url) |v| allocator.free(v);
-        }
-
-        var depth: u32 = 1;
-        while (depth > 0) {
-            const token = try reader.read();
-            switch (token) {
-                .element_start => {
-                    const child = reader.elementNameNs();
-                    if (depth == 1 and child.ns.len == 0) {
-                        if (std.mem.eql(u8, child.local, "CommandKey")) {
-                            command_key = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "FileType")) {
-                            file_type = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "URL")) {
-                            url = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "Username")) {
-                            username = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "Password")) {
-                            password = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "FileSize")) {
-                            const text = try reader.readElementText();
-                            file_size = try std.fmt.parseInt(u32, text, 10);
-                        } else if (std.mem.eql(u8, child.local, "TargetFileName")) {
-                            target_file_name = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "DelaySeconds")) {
-                            const text = try reader.readElementText();
-                            delay_seconds = try std.fmt.parseInt(u32, text, 10);
-                        } else if (std.mem.eql(u8, child.local, "SuccessURL")) {
-                            success_url = try reader.readElementTextAlloc(allocator);
-                        } else if (std.mem.eql(u8, child.local, "FailureURL")) {
-                            failure_url = try reader.readElementTextAlloc(allocator);
-                        } else {
-                            depth += 1;
-                        }
-                    } else {
-                        depth += 1;
-                    }
-                },
-                .element_end => {
-                    depth -= 1;
-                },
-                .eof => return error.UnexpectedEof,
-                else => {},
-            }
-        }
-
-        if (command_key == null) return error.MissingCommandKey;
-        if (file_type == null) return error.MissingFileType;
-        if (url == null) return error.MissingUrl;
-        if (username == null) return error.MissingUsername;
-        if (password == null) return error.MissingPassword;
-        if (file_size == null) return error.MissingFileSize;
-        if (target_file_name == null) return error.MissingTargetFileName;
-        if (delay_seconds == null) return error.MissingDelaySeconds;
-        if (success_url == null) return error.MissingSuccessUrl;
-        if (failure_url == null) return error.MissingFailureUrl;
-
-        return .{
-            .command_key = command_key.?,
-            .file_type = file_type.?,
-            .url = url.?,
-            .username = username.?,
-            .password = password.?,
-            .file_size = file_size.?,
-            .target_file_name = target_file_name.?,
-            .delay_seconds = delay_seconds.?,
-            .success_url = success_url.?,
-            .failure_url = failure_url.?,
-        };
     }
 
     pub fn decodeDownloadResponse(reader: *xml.Reader, allocator: std.mem.Allocator) !DownloadResponse {

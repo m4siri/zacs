@@ -695,34 +695,6 @@ test "deserialize body - Inform cwmp 1.0" {
     }
 }
 
-test "deserialize body - InformResponse" {
-    const input =
-        \\<?xml version="1.0" encoding="UTF-8"?>
-        \\<soap:Envelope
-        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
-        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
-        \\  <soap:Header/>
-        \\  <soap:Body>
-        \\    <cwmp:InformResponse>
-        \\      <MaxEnvelopes>1</MaxEnvelopes>
-        \\    </cwmp:InformResponse>
-        \\  </soap:Body>
-        \\</soap:Envelope>
-    ;
-    var buffer: [input.len]u8 = input.*;
-    var reader: std.Io.Reader = .fixed(&buffer);
-    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
-    defer env.deinit();
-
-    const body = env.body orelse return error.MissingBody;
-    switch (body) {
-        .InformResponse => |rpc| {
-            try std.testing.expectEqual(@as(u32, 1), rpc.max_envelopes);
-        },
-        else => return error.UnexpectedBody,
-    }
-}
-
 test "serialize InformResponse" {
     var env = soap.Envelope.init(std.testing.allocator);
     env.cwmp_version = .@"1_2";
@@ -968,36 +940,6 @@ test "serialize ScheduleInform" {
     try std.testing.expectEqualStrings(expected, output);
 }
 
-test "deserialize body - ScheduleInform" {
-    const input =
-        \\<?xml version="1.0" encoding="UTF-8"?>
-        \\<soap:Envelope
-        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
-        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
-        \\  <soap:Header/>
-        \\  <soap:Body>
-        \\    <cwmp:ScheduleInform>
-        \\      <CommandKey>my-cmd-key</CommandKey>
-        \\      <DelaySeconds>60</DelaySeconds>
-        \\    </cwmp:ScheduleInform>
-        \\  </soap:Body>
-        \\</soap:Envelope>
-    ;
-    var buffer: [input.len]u8 = input.*;
-    var reader: std.Io.Reader = .fixed(&buffer);
-    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
-    defer env.deinit();
-
-    const body = env.body orelse return error.MissingBody;
-    switch (body) {
-        .ScheduleInform => |rpc| {
-            try std.testing.expectEqualStrings("my-cmd-key", rpc.command_key);
-            try std.testing.expectEqual(@as(u32, 60), rpc.delay_seconds);
-        },
-        else => return error.UnexpectedBody,
-    }
-}
-
 test "deserialize body - ScheduleInformResponse" {
     const input =
         \\<?xml version="1.0" encoding="UTF-8"?>
@@ -1098,53 +1040,6 @@ test "serialize SetParameterAttributes" {
     try std.testing.expectEqualStrings(expected, output);
 }
 
-test "deserialize body - SetParameterAttributes" {
-    const input =
-        \\<?xml version="1.0" encoding="UTF-8"?>
-        \\<soap:Envelope
-        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
-        \\  xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/"
-        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
-        \\  <soap:Header/>
-        \\  <soap:Body>
-        \\    <cwmp:SetParameterAttributes>
-        \\      <ParameterList soapenc:arrayType="cwmp:SetParameterAttributesStruct[1]">
-        \\        <SetParameterAttributesStruct>
-        \\          <Name>Device.ManagementServer.URL</Name>
-        \\          <NotificationChange>1</NotificationChange>
-        \\          <Notification>2</Notification>
-        \\          <AccessListChange>1</AccessListChange>
-        \\          <AccessList soapenc:arrayType="xsd:string[1]">
-        \\            <string>Admin</string>
-        \\          </AccessList>
-        \\        </SetParameterAttributesStruct>
-        \\      </ParameterList>
-        \\      <ParameterKey>spa-test-key</ParameterKey>
-        \\    </cwmp:SetParameterAttributes>
-        \\  </soap:Body>
-        \\</soap:Envelope>
-    ;
-    var buffer: [input.len]u8 = input.*;
-    var reader: std.Io.Reader = .fixed(&buffer);
-    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
-    defer env.deinit();
-
-    const body = env.body orelse return error.MissingBody;
-    switch (body) {
-        .SetParameterAttributes => |rpc| {
-            try std.testing.expectEqual(@as(usize, 1), rpc.parameter_list.items.len);
-            try std.testing.expectEqualStrings("Device.ManagementServer.URL", rpc.parameter_list.items[0].name);
-            try std.testing.expect(rpc.parameter_list.items[0].notification_change);
-            try std.testing.expectEqual(@as(u32, 2), rpc.parameter_list.items[0].notification);
-            try std.testing.expect(rpc.parameter_list.items[0].access_list_change);
-            try std.testing.expectEqual(@as(usize, 1), rpc.parameter_list.items[0].access_list.items.len);
-            try std.testing.expectEqualStrings("Admin", rpc.parameter_list.items[0].access_list.items[0]);
-            try std.testing.expectEqualStrings("spa-test-key", rpc.parameter_key);
-        },
-        else => return error.UnexpectedBody,
-    }
-}
-
 test "deserialize body - SetParameterAttributesResponse" {
     const input =
         \\<?xml version="1.0" encoding="UTF-8"?>
@@ -1198,36 +1093,6 @@ test "serialize GetParameterNames" {
     try std.testing.expectEqualStrings(expected, output);
 }
 
-test "deserialize body - GetParameterNames" {
-    const input =
-        \\<?xml version="1.0" encoding="UTF-8"?>
-        \\<soap:Envelope
-        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
-        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
-        \\  <soap:Header/>
-        \\  <soap:Body>
-        \\    <cwmp:GetParameterNames>
-        \\      <ParameterPath>Device.ManagementServer.</ParameterPath>
-        \\      <NextLevel>1</NextLevel>
-        \\    </cwmp:GetParameterNames>
-        \\  </soap:Body>
-        \\</soap:Envelope>
-    ;
-    var buffer: [input.len]u8 = input.*;
-    var reader: std.Io.Reader = .fixed(&buffer);
-    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
-    defer env.deinit();
-
-    const body = env.body orelse return error.MissingBody;
-    switch (body) {
-        .GetParameterNames => |rpc| {
-            try std.testing.expectEqualStrings("Device.ManagementServer.", rpc.parameter_path);
-            try std.testing.expect(rpc.next_level);
-        },
-        else => return error.UnexpectedBody,
-    }
-}
-
 test "deserialize body - GetParameterNamesResponse" {
     const input =
         \\<?xml version="1.0" encoding="UTF-8"?>
@@ -1270,53 +1135,6 @@ test "deserialize body - GetParameterNamesResponse" {
     }
 }
 
-test "serialize GetParameterNamesResponse" {
-    const cwmpModel = cwmp.cwmpModel;
-    const cwmpRPC = cwmp.cwmpRPC;
-
-    var parameter_list = std.ArrayList(cwmpModel.ParameterInfoStruct).empty;
-    try parameter_list.append(std.testing.allocator, .{
-        .name = try std.testing.allocator.dupe(u8, "Device.ManagementServer.URL"),
-        .writable = true,
-    });
-    try parameter_list.append(std.testing.allocator, .{
-        .name = try std.testing.allocator.dupe(u8, "Device.ManagementServer.Username"),
-        .writable = false,
-    });
-
-    var gpn_resp = cwmpRPC.GetParameterNamesResponse{
-        .parameter_list = parameter_list,
-    };
-    defer {
-        for (gpn_resp.parameter_list.items) |*item| item.deinit(std.testing.allocator);
-        gpn_resp.parameter_list.deinit(std.testing.allocator);
-    }
-
-    var bytes: std.Io.Writer.Allocating = .init(std.testing.allocator);
-    defer bytes.deinit();
-    var xml_writer: xml.Writer = .init(std.testing.allocator, &bytes.writer, .{ .indent = "  " });
-    defer xml_writer.deinit();
-
-    try cwmpRPC.encodeGetParameterNamesResponse(&xml_writer, gpn_resp);
-
-    const output = bytes.written();
-    const expected =
-        \\<GetParameterNamesResponse>
-        \\  <ParameterList soapenc:arrayType="cwmp:ParameterInfoStruct[2]">
-        \\    <ParameterInfoStruct>
-        \\      <Name>Device.ManagementServer.URL</Name>
-        \\      <Writable>1</Writable>
-        \\    </ParameterInfoStruct>
-        \\    <ParameterInfoStruct>
-        \\      <Name>Device.ManagementServer.Username</Name>
-        \\      <Writable>0</Writable>
-        \\    </ParameterInfoStruct>
-        \\  </ParameterList>
-        \\</GetParameterNamesResponse>
-    ;
-    try std.testing.expectEqualStrings(expected, output);
-}
-
 test "serialize GetParameterAttributes" {
     const cwmpRPC = cwmp.cwmpRPC;
 
@@ -1349,40 +1167,6 @@ test "serialize GetParameterAttributes" {
         \\</GetParameterAttributes>
     ;
     try std.testing.expectEqualStrings(expected, output);
-}
-
-test "deserialize body - GetParameterAttributes" {
-    const input =
-        \\<?xml version="1.0" encoding="UTF-8"?>
-        \\<soap:Envelope
-        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
-        \\  xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/"
-        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
-        \\  <soap:Header/>
-        \\  <soap:Body>
-        \\    <cwmp:GetParameterAttributes>
-        \\      <ParameterNames soapenc:arrayType="xsd:string[2]">
-        \\        <string>Device.ManagementServer.URL</string>
-        \\        <string>Device.ManagementServer.Username</string>
-        \\      </ParameterNames>
-        \\    </cwmp:GetParameterAttributes>
-        \\  </soap:Body>
-        \\</soap:Envelope>
-    ;
-    var buffer: [input.len]u8 = input.*;
-    var reader: std.Io.Reader = .fixed(&buffer);
-    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
-    defer env.deinit();
-
-    const body = env.body orelse return error.MissingBody;
-    switch (body) {
-        .GetParameterAttributes => |rpc| {
-            try std.testing.expectEqual(@as(usize, 2), rpc.parameter_names.items.len);
-            try std.testing.expectEqualStrings("Device.ManagementServer.URL", rpc.parameter_names.items[0]);
-            try std.testing.expectEqualStrings("Device.ManagementServer.Username", rpc.parameter_names.items[1]);
-        },
-        else => return error.UnexpectedBody,
-    }
 }
 
 test "deserialize body - GetParameterAttributesResponse" {
@@ -1533,52 +1317,6 @@ test "serialize Download" {
         \\</Download>
     ;
     try std.testing.expectEqualStrings(expected, output);
-}
-
-test "deserialize body - Download" {
-    const input =
-        \\<?xml version="1.0" encoding="UTF-8"?>
-        \\<soap:Envelope
-        \\  xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
-        \\  xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
-        \\  <soap:Header/>
-        \\  <soap:Body>
-        \\    <cwmp:Download>
-        \\      <CommandKey>dl-key-001</CommandKey>
-        \\      <FileType>1 Firmware Upgrade Image</FileType>
-        \\      <URL>http://example.com/firmware.bin</URL>
-        \\      <Username>admin</Username>
-        \\      <Password>secret</Password>
-        \\      <FileSize>1048576</FileSize>
-        \\      <TargetFileName>firmware.bin</TargetFileName>
-        \\      <DelaySeconds>30</DelaySeconds>
-        \\      <SuccessURL>http://example.com/success</SuccessURL>
-        \\      <FailureURL>http://example.com/failure</FailureURL>
-        \\    </cwmp:Download>
-        \\  </soap:Body>
-        \\</soap:Envelope>
-    ;
-    var buffer: [input.len]u8 = input.*;
-    var reader: std.Io.Reader = .fixed(&buffer);
-    var env = try soap.deserializeSoapEnvelope(std.testing.allocator, &reader);
-    defer env.deinit();
-
-    const body = env.body orelse return error.MissingBody;
-    switch (body) {
-        .Download => |rpc| {
-            try std.testing.expectEqualStrings("dl-key-001", rpc.command_key);
-            try std.testing.expectEqualStrings("1 Firmware Upgrade Image", rpc.file_type);
-            try std.testing.expectEqualStrings("http://example.com/firmware.bin", rpc.url);
-            try std.testing.expectEqualStrings("admin", rpc.username);
-            try std.testing.expectEqualStrings("secret", rpc.password);
-            try std.testing.expectEqual(@as(u32, 1048576), rpc.file_size);
-            try std.testing.expectEqualStrings("firmware.bin", rpc.target_file_name);
-            try std.testing.expectEqual(@as(u32, 30), rpc.delay_seconds);
-            try std.testing.expectEqualStrings("http://example.com/success", rpc.success_url);
-            try std.testing.expectEqualStrings("http://example.com/failure", rpc.failure_url);
-        },
-        else => return error.UnexpectedBody,
-    }
 }
 
 test "deserialize body - DownloadResponse" {
