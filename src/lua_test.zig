@@ -111,6 +111,13 @@ pub fn main(init: std.process.Init) !void {
         \\     print("SPA status: " .. spa_status)
         \\ end
         \\ 
+        \\ local dl_result, err11 = download("dl-key", "1 Firmware Upgrade Image", "http://example.com/fw.bin", "admin", "pass", 1024, "fw.bin", 10, "http://ok", "http://fail")
+        \\ if err11 then
+        \\     print("DL failed: " .. err11)
+        \\ else
+        \\     print("DL status: " .. dl_result.status .. " start: " .. dl_result.start_time .. " complete: " .. dl_result.complete_time)
+        \\ end
+        \\ 
         \\ print("=== Lua script done ===")
     ;
 
@@ -273,6 +280,21 @@ pub fn main(init: std.process.Init) !void {
 
                 const response = soap.SoapBody{
                     .SetParameterAttributesResponse = .{ .status = 0 },
+                };
+                const n = try lua.pushResult(thread, response);
+                status = try thread.resumeThread(n);
+            },
+            .Download => |dl| {
+                var buf: [512]u8 = undefined;
+                const msg = try std.fmt.bufPrint(&buf, "[host] Download: key={s} type={s} url={s} size={d}\n", .{ dl.command_key, dl.file_type, dl.url, dl.file_size });
+                try stdout.writeStreamingAll(init.io, msg);
+
+                const response = soap.SoapBody{
+                    .DownloadResponse = .{
+                        .status = 0,
+                        .start_time = "2024-01-15T10:30:00",
+                        .complete_time = "2024-01-15T10:35:00",
+                    },
                 };
                 const n = try lua.pushResult(thread, response);
                 status = try thread.resumeThread(n);

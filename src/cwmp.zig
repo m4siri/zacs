@@ -131,6 +131,23 @@ pub const cwmpRPC = struct {
     pub const GetParameterNamesResponse = struct { parameter_list: std.ArrayList(cwmpModel.ParameterInfoStruct) };
     pub const GetParameterAttributes = struct { parameter_names: std.ArrayList([]const u8) };
     pub const GetParameterAttributesResponse = struct { parameter_list: std.ArrayList(cwmpModel.ParameterAttributeStruct) };
+    pub const Download = struct {
+        command_key: []const u8,
+        file_type: []const u8,
+        url: []const u8,
+        username: []const u8,
+        password: []const u8,
+        file_size: u32,
+        target_file_name: []const u8,
+        delay_seconds: u32,
+        success_url: []const u8,
+        failure_url: []const u8,
+    };
+    pub const DownloadResponse = struct {
+        status: u32,
+        start_time: []const u8,
+        complete_time: []const u8,
+    };
 
     fn decodeMethodList(reader: *xml.Reader, allocator: std.mem.Allocator) !std.ArrayList([]const u8) {
         const idx = reader.attributeIndexNs(SOAP_ENCODING, "arrayType") orelse {
@@ -1428,6 +1445,196 @@ pub const cwmpRPC = struct {
         try writer.elementEnd();
 
         try writer.elementEnd();
+    }
+
+    pub fn encodeDownload(writer: *xml.Writer, rpc: Download) !void {
+        try writer.elementStart("Download");
+
+        try writer.elementStart("CommandKey");
+        try writer.text(rpc.command_key);
+        try writer.elementEnd();
+
+        try writer.elementStart("FileType");
+        try writer.text(rpc.file_type);
+        try writer.elementEnd();
+
+        try writer.elementStart("URL");
+        try writer.text(rpc.url);
+        try writer.elementEnd();
+
+        try writer.elementStart("Username");
+        try writer.text(rpc.username);
+        try writer.elementEnd();
+
+        try writer.elementStart("Password");
+        try writer.text(rpc.password);
+        try writer.elementEnd();
+
+        try writer.elementStart("FileSize");
+        var size_buf: [16]u8 = undefined;
+        const size_str = std.fmt.bufPrint(&size_buf, "{d}", .{rpc.file_size}) catch unreachable;
+        try writer.text(size_str);
+        try writer.elementEnd();
+
+        try writer.elementStart("TargetFileName");
+        try writer.text(rpc.target_file_name);
+        try writer.elementEnd();
+
+        try writer.elementStart("DelaySeconds");
+        var delay_buf: [16]u8 = undefined;
+        const delay_str = std.fmt.bufPrint(&delay_buf, "{d}", .{rpc.delay_seconds}) catch unreachable;
+        try writer.text(delay_str);
+        try writer.elementEnd();
+
+        try writer.elementStart("SuccessURL");
+        try writer.text(rpc.success_url);
+        try writer.elementEnd();
+
+        try writer.elementStart("FailureURL");
+        try writer.text(rpc.failure_url);
+        try writer.elementEnd();
+
+        try writer.elementEnd();
+    }
+
+    pub fn decodeDownload(reader: *xml.Reader, allocator: std.mem.Allocator) !Download {
+        var command_key: ?[]const u8 = null;
+        var file_type: ?[]const u8 = null;
+        var url: ?[]const u8 = null;
+        var username: ?[]const u8 = null;
+        var password: ?[]const u8 = null;
+        var file_size: ?u32 = null;
+        var target_file_name: ?[]const u8 = null;
+        var delay_seconds: ?u32 = null;
+        var success_url: ?[]const u8 = null;
+        var failure_url: ?[]const u8 = null;
+        errdefer {
+            if (command_key) |v| allocator.free(v);
+            if (file_type) |v| allocator.free(v);
+            if (url) |v| allocator.free(v);
+            if (username) |v| allocator.free(v);
+            if (password) |v| allocator.free(v);
+            if (target_file_name) |v| allocator.free(v);
+            if (success_url) |v| allocator.free(v);
+            if (failure_url) |v| allocator.free(v);
+        }
+
+        var depth: u32 = 1;
+        while (depth > 0) {
+            const token = try reader.read();
+            switch (token) {
+                .element_start => {
+                    const child = reader.elementNameNs();
+                    if (depth == 1 and child.ns.len == 0) {
+                        if (std.mem.eql(u8, child.local, "CommandKey")) {
+                            command_key = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "FileType")) {
+                            file_type = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "URL")) {
+                            url = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "Username")) {
+                            username = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "Password")) {
+                            password = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "FileSize")) {
+                            const text = try reader.readElementText();
+                            file_size = try std.fmt.parseInt(u32, text, 10);
+                        } else if (std.mem.eql(u8, child.local, "TargetFileName")) {
+                            target_file_name = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "DelaySeconds")) {
+                            const text = try reader.readElementText();
+                            delay_seconds = try std.fmt.parseInt(u32, text, 10);
+                        } else if (std.mem.eql(u8, child.local, "SuccessURL")) {
+                            success_url = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "FailureURL")) {
+                            failure_url = try reader.readElementTextAlloc(allocator);
+                        } else {
+                            depth += 1;
+                        }
+                    } else {
+                        depth += 1;
+                    }
+                },
+                .element_end => {
+                    depth -= 1;
+                },
+                .eof => return error.UnexpectedEof,
+                else => {},
+            }
+        }
+
+        if (command_key == null) return error.MissingCommandKey;
+        if (file_type == null) return error.MissingFileType;
+        if (url == null) return error.MissingUrl;
+        if (username == null) return error.MissingUsername;
+        if (password == null) return error.MissingPassword;
+        if (file_size == null) return error.MissingFileSize;
+        if (target_file_name == null) return error.MissingTargetFileName;
+        if (delay_seconds == null) return error.MissingDelaySeconds;
+        if (success_url == null) return error.MissingSuccessUrl;
+        if (failure_url == null) return error.MissingFailureUrl;
+
+        return .{
+            .command_key = command_key.?,
+            .file_type = file_type.?,
+            .url = url.?,
+            .username = username.?,
+            .password = password.?,
+            .file_size = file_size.?,
+            .target_file_name = target_file_name.?,
+            .delay_seconds = delay_seconds.?,
+            .success_url = success_url.?,
+            .failure_url = failure_url.?,
+        };
+    }
+
+    pub fn decodeDownloadResponse(reader: *xml.Reader, allocator: std.mem.Allocator) !DownloadResponse {
+        var status: ?u32 = null;
+        var start_time: ?[]const u8 = null;
+        var complete_time: ?[]const u8 = null;
+        errdefer {
+            if (start_time) |v| allocator.free(v);
+            if (complete_time) |v| allocator.free(v);
+        }
+
+        var depth: u32 = 1;
+        while (depth > 0) {
+            const token = try reader.read();
+            switch (token) {
+                .element_start => {
+                    const child = reader.elementNameNs();
+                    if (depth == 1 and child.ns.len == 0) {
+                        if (std.mem.eql(u8, child.local, "Status")) {
+                            const text = try reader.readElementText();
+                            status = try std.fmt.parseInt(u32, text, 10);
+                        } else if (std.mem.eql(u8, child.local, "StartTime")) {
+                            start_time = try reader.readElementTextAlloc(allocator);
+                        } else if (std.mem.eql(u8, child.local, "CompleteTime")) {
+                            complete_time = try reader.readElementTextAlloc(allocator);
+                        } else {
+                            depth += 1;
+                        }
+                    } else {
+                        depth += 1;
+                    }
+                },
+                .element_end => {
+                    depth -= 1;
+                },
+                .eof => return error.UnexpectedEof,
+                else => {},
+            }
+        }
+
+        if (status == null) return error.MissingStatus;
+        if (start_time == null) return error.MissingStartTime;
+        if (complete_time == null) return error.MissingCompleteTime;
+
+        return .{
+            .status = status.?,
+            .start_time = start_time.?,
+            .complete_time = complete_time.?,
+        };
     }
 
     fn parseArrayLength(attr_value: []const u8) ?usize {
