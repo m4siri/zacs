@@ -6,10 +6,13 @@ const zlua = @import("zlua");
 const zacs = @import("zacs");
 const soap = @import("soap");
 const cwmp = @import("cwmp");
+const http = @import("http");
 
 const Lua = zlua.Lua;
 
-pub fn main(_: std.process.Init) !void {}
+pub fn main(init: std.process.Init) !void {
+    _ = try http.startServer(init.io);
+}
 
 test "deserialize header - ID only" {
     const input =

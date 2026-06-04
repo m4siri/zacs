@@ -1,5 +1,5 @@
 const std = @import("std");
-const parser = @import("parser") ;
+const parser = @import("parser");
 const Expression = parser.Expression;
 
 pub fn main(_: std.process.Init) void {
@@ -79,5 +79,3 @@ fn printExpression(expr: Expression, indent: u64) void {
         },
     }
 }
-
-

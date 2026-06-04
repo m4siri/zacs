@@ -927,7 +927,7 @@ pub const cwmpRPC = struct {
 
         return error.InvalidChildren;
     }
-    
+
     fn decodeParameterInfoStruct(reader: *xml.Reader, allocator: std.mem.Allocator) !cwmpModel.ParameterInfoStruct {
         var name: ?[]const u8 = null;
         var writable: ?bool = null;

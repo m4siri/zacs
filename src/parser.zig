@@ -18,7 +18,6 @@ pub const Token = struct {
     text: []const u8,
 };
 
-
 pub const Operand = struct {
     left: []const u8,
     right: []const u8,
@@ -63,7 +62,6 @@ pub const Expression = union(enum) {
     }
 };
 
-
 pub const Parser = struct {
     allocator: std.mem.Allocator,
     input: []const u8,
@@ -80,7 +78,6 @@ pub const Parser = struct {
             .token_pos = 0,
         };
     }
-
 
     pub fn deinit(self: *Parser) void {
         for (self.tokens.items) |token| {
@@ -105,7 +102,9 @@ pub const Parser = struct {
 
     fn consumeChar(self: *Parser) ?u8 {
         self.skipWhitespace();
-        if (self.pos >= self.input.len) return null; const ch = self.input[self.pos]; self.pos += 1;
+        if (self.pos >= self.input.len) return null;
+        const ch = self.input[self.pos];
+        self.pos += 1;
         return ch;
     }
 
@@ -117,27 +116,27 @@ pub const Parser = struct {
             switch (ch) {
                 '(' => {
                     _ = self.consumeChar();
-                    try self.tokens.append(self.allocator,.{ .type = .LParen, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .LParen, .text = self.input[start_pos..self.pos] });
                 },
                 ')' => {
                     _ = self.consumeChar();
-                    try self.tokens.append(self.allocator,.{ .type = .RParen, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .RParen, .text = self.input[start_pos..self.pos] });
                 },
                 ',' => {
                     _ = self.consumeChar();
-                    try self.tokens.append(self.allocator,.{ .type = .Comma, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .Comma, .text = self.input[start_pos..self.pos] });
                 },
                 '.' => {
                     _ = self.consumeChar();
-                    try self.tokens.append(self.allocator,.{ .type = .Dot, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .Dot, .text = self.input[start_pos..self.pos] });
                 },
                 '[' => {
                     _ = self.consumeChar();
-                    try self.tokens.append(self.allocator,.{ .type = .LBracket, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .LBracket, .text = self.input[start_pos..self.pos] });
                 },
                 ']' => {
                     _ = self.consumeChar();
-                    try self.tokens.append(self.allocator,.{ .type = .RBracket, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .RBracket, .text = self.input[start_pos..self.pos] });
                 },
                 '"' => {
                     // String literal
@@ -150,28 +149,27 @@ pub const Parser = struct {
                     const str_text = try self.allocator.dupe(u8, self.input[str_start..self.pos]);
                     errdefer self.allocator.free(str_text);
                     _ = self.consumeChar(); // closing quote
-                    try self.tokens.append(self.allocator,.{ .type = .String, .text = str_text });
+                    try self.tokens.append(self.allocator, .{ .type = .String, .text = str_text });
                 },
                 'a'...'z', 'A'...'Z', '_' => {
                     // Identifier
                     while (self.peekChar() != null and (std.ascii.isAlphanumeric(self.peekChar().?) or self.peekChar().? == '_')) {
                         self.pos += 1;
                     }
-                    try self.tokens.append(self.allocator,.{ .type = .Identifier, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .Identifier, .text = self.input[start_pos..self.pos] });
                 },
                 '0'...'9' => {
                     // Number
                     while (self.peekChar() != null and std.ascii.isDigit(self.peekChar().?)) {
                         self.pos += 1;
                     }
-                    try self.tokens.append(self.allocator,.{ .type = .Number, .text = self.input[start_pos..self.pos] });
+                    try self.tokens.append(self.allocator, .{ .type = .Number, .text = self.input[start_pos..self.pos] });
                 },
                 else => return error.InvalidCharacter,
             }
         }
-        try self.tokens.append(self.allocator,.{ .type = .EOF, .text = "" });
+        try self.tokens.append(self.allocator, .{ .type = .EOF, .text = "" });
     }
-
 
     fn currentToken(self: *Parser) Token {
         if (self.token_pos >= self.tokens.items.len) {
@@ -218,12 +216,12 @@ pub const Parser = struct {
                     }
 
                     // Parse first expression
-                    try list.append(self.allocator,try self.parseExpression());
+                    try list.append(self.allocator, try self.parseExpression());
 
                     // Parse additional comma-separated expressions
                     while (self.currentToken().type == .Comma) {
                         self.advance();
-                        try list.append(self.allocator,try self.parseExpression());
+                        try list.append(self.allocator, try self.parseExpression());
                     }
 
                     try self.expect(.RParen);
@@ -237,11 +235,11 @@ pub const Parser = struct {
                         list.deinit(self.allocator);
                     }
 
-                    try list.append(self.allocator,try self.parseExpression());
+                    try list.append(self.allocator, try self.parseExpression());
 
                     while (self.currentToken().type == .Comma) {
                         self.advance();
-                        try list.append(self.allocator,try self.parseExpression());
+                        try list.append(self.allocator, try self.parseExpression());
                     }
 
                     try self.expect(.RParen);
@@ -255,7 +253,7 @@ pub const Parser = struct {
                         list.deinit(self.allocator);
                     }
 
-                    try list.append(self.allocator,try self.parseExpression());
+                    try list.append(self.allocator, try self.parseExpression());
                     try self.expect(.RParen);
                     return Expression{ .Not = list };
                 } else if (std.mem.eql(u8, ident, "eq")) {
@@ -315,7 +313,7 @@ pub const Parser = struct {
                 }
 
                 // First identifier
-                try parts.append(self.allocator,try self.allocator.dupe(u8, token.text));
+                try parts.append(self.allocator, try self.allocator.dupe(u8, token.text));
                 self.advance();
 
                 // Collect .Identifier or .[Number] parts
@@ -620,5 +618,3 @@ test "parse nested all with startsWith and endsWith" {
     try std.testing.expectEqualStrings("C.[0].D", ew_expr.EndsWith.left);
     try std.testing.expectEqualStrings("suffix", ew_expr.EndsWith.right);
 }
-
-

@@ -113,8 +113,6 @@ pub fn build(b: *std.Build) void {
     lua_mod.addImport("soap", soap_mod);
     lua_mod.addImport("cwmp", cwmp_mod);
 
-
-
     const parser_mod = b.createModule(.{
         .root_source_file = b.path("src/parser.zig"),
         .target = target,
@@ -133,9 +131,23 @@ pub fn build(b: *std.Build) void {
     config_mod.addImport("lua", lua_mod);
     config_mod.addImport("parser", parser_mod);
 
+    const http_mod = b.createModule(.{
+        .root_source_file = b.path("src/http.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    http_mod.addImport("lua", lua_mod);
+    http_mod.addImport("soap", soap_mod);
+    http_mod.addImport("cwmp", cwmp_mod);
+    http_mod.addImport("parser", parser_mod);
+    http_mod.addImport("config", config_mod);
+    http_mod.addImport("zlua", lua_dep.module("zlua"));
+    http_mod.addImport("xml", xml.module("xml"));
+
     exe.root_module.addImport("cwmp", cwmp_mod);
     exe.root_module.addImport("soap", soap_mod);
     exe.root_module.addImport("lua", lua_mod);
+    exe.root_module.addImport("http", http_mod);
 
     const lua_test_exe = b.addExecutable(.{
         .name = "lua_test",
@@ -184,11 +196,11 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-               // .{ .name = "zlua", .module = lua_dep.module("zlua") },
-               // .{ .name = "soap", .module = soap_mod },
-               // .{ .name = "cwmp", .module = cwmp_mod },
-               // .{ .name = "lua", .module = lua_mod },
-               .{ .name = "parser", .module = parser_mod },
+                // .{ .name = "zlua", .module = lua_dep.module("zlua") },
+                // .{ .name = "soap", .module = soap_mod },
+                // .{ .name = "cwmp", .module = cwmp_mod },
+                // .{ .name = "lua", .module = lua_mod },
+                .{ .name = "parser", .module = parser_mod },
             },
         }),
     });
@@ -255,12 +267,10 @@ pub fn build(b: *std.Build) void {
     });
     const run_lua_tests = b.addRunArtifact(lua_tests);
 
-
     const config_tests = b.addTest(.{
         .root_module = config_mod,
     });
     const run_config_tests = b.addRunArtifact(config_tests);
-
 
     const parser_tests = b.addTest(.{
         .root_module = parser_mod,

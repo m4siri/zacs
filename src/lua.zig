@@ -8,6 +8,8 @@ const SoapBody = soap.SoapBody;
 const cwmpRPC = cwmp.cwmpRPC;
 const cwmpModel = cwmp.cwmpModel;
 
+pub const ExecutionRequest = union(enum) { soap: SoapBody };
+
 pub fn initLua(allocator: std.mem.Allocator) !*Lua {
     var lua = try Lua.init(allocator);
     lua.openBase();
@@ -71,8 +73,8 @@ fn setup_paths(lua: *Lua) void {
 
 fn getParameterValuesGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .GetParameterValues => |*gpv| {
             for (gpv.parameter_names.items) |item| allocator.free(item);
             gpv.parameter_names.deinit(allocator);
@@ -84,7 +86,7 @@ fn getParameterValuesGc(lua: *Lua) i32 {
 
 fn getParameterValues(lua: *Lua) !i32 {
     const parameter = try lua.toString(1);
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -99,7 +101,7 @@ fn getParameterValues(lua: *Lua) !i32 {
 
     _ = try parameter_names.append(allocator, duped);
 
-    rpc.* = SoapBody{ .GetParameterValues = cwmpRPC.GetParameterValues{ .parameter_names = parameter_names } };
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .GetParameterValues = cwmpRPC.GetParameterValues{ .parameter_names = parameter_names } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(getParameterValuesGc));
@@ -112,7 +114,7 @@ fn getParameterValues(lua: *Lua) !i32 {
 fn getParameterValuesMulti(lua: *Lua) !i32 {
     if (!lua.isTable(1)) return error.ExpectedTable;
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -137,7 +139,7 @@ fn getParameterValuesMulti(lua: *Lua) !i32 {
         lua.pop(1);
     }
 
-    rpc.* = SoapBody{ .GetParameterValues = cwmpRPC.GetParameterValues{ .parameter_names = parameter_names } };
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .GetParameterValues = cwmpRPC.GetParameterValues{ .parameter_names = parameter_names } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(getParameterValuesGc));
@@ -149,8 +151,8 @@ fn getParameterValuesMulti(lua: *Lua) !i32 {
 
 fn setParameterValuesGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .SetParameterValues => |*spv| {
             spv.parameter_list.deinit(allocator);
             allocator.free(spv.parameter_key);
@@ -165,7 +167,7 @@ fn setParameterValues(lua: *Lua) !i32 {
     const value = try lua.toString(2);
     const parameter_key = try lua.toString(3);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -187,10 +189,10 @@ fn setParameterValues(lua: *Lua) !i32 {
         .value = .{ .content = duped_value, .type = null },
     });
 
-    rpc.* = SoapBody{ .SetParameterValues = cwmpRPC.SetParameterValues{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .SetParameterValues = cwmpRPC.SetParameterValues{
         .parameter_list = .{ .parameters = parameters },
         .parameter_key = duped_key,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(setParameterValuesGc));
@@ -204,7 +206,7 @@ fn setParameterValuesMulti(lua: *Lua) !i32 {
     if (!lua.isTable(1)) return error.ExpectedTable;
     const parameter_key = try lua.toString(2);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -259,10 +261,10 @@ fn setParameterValuesMulti(lua: *Lua) !i32 {
         };
     }
 
-    rpc.* = SoapBody{ .SetParameterValues = cwmpRPC.SetParameterValues{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .SetParameterValues = cwmpRPC.SetParameterValues{
         .parameter_list = .{ .parameters = parameters },
         .parameter_key = duped_key,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(setParameterValuesGc));
@@ -274,8 +276,8 @@ fn setParameterValuesMulti(lua: *Lua) !i32 {
 
 fn addObjectGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .AddObject => |*ao| {
             allocator.free(ao.object_name);
             allocator.free(ao.parameter_key);
@@ -289,7 +291,7 @@ fn addObject(lua: *Lua) !i32 {
     const object_name = try lua.toString(1);
     const parameter_key = try lua.toString(2);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -300,10 +302,10 @@ fn addObject(lua: *Lua) !i32 {
     const duped_key = try allocator.dupe(u8, parameter_key);
     errdefer allocator.free(duped_key);
 
-    rpc.* = SoapBody{ .AddObject = cwmpRPC.AddObject{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .AddObject = cwmpRPC.AddObject{
         .object_name = duped_name,
         .parameter_key = duped_key,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(addObjectGc));
@@ -315,8 +317,8 @@ fn addObject(lua: *Lua) !i32 {
 
 fn deleteObjectGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .DeleteObject => |*dobj| {
             allocator.free(dobj.object_name);
             allocator.free(dobj.parameter_key);
@@ -330,7 +332,7 @@ fn deleteObject(lua: *Lua) !i32 {
     const object_name = try lua.toString(1);
     const parameter_key = try lua.toString(2);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -341,10 +343,10 @@ fn deleteObject(lua: *Lua) !i32 {
     const duped_key = try allocator.dupe(u8, parameter_key);
     errdefer allocator.free(duped_key);
 
-    rpc.* = SoapBody{ .DeleteObject = cwmpRPC.DeleteObject{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .DeleteObject = cwmpRPC.DeleteObject{
         .object_name = duped_name,
         .parameter_key = duped_key,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(deleteObjectGc));
@@ -356,8 +358,8 @@ fn deleteObject(lua: *Lua) !i32 {
 
 fn scheduleInformGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .ScheduleInform => |*si| {
             allocator.free(si.command_key);
         },
@@ -370,17 +372,17 @@ fn scheduleInform(lua: *Lua) !i32 {
     const command_key = try lua.toString(1);
     const delay_seconds = try lua.toInteger(2);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
     const duped_key = try allocator.dupe(u8, command_key);
     errdefer allocator.free(duped_key);
 
-    rpc.* = SoapBody{ .ScheduleInform = cwmpRPC.ScheduleInform{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .ScheduleInform = cwmpRPC.ScheduleInform{
         .command_key = duped_key,
         .delay_seconds = @intCast(delay_seconds),
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(scheduleInformGc));
@@ -392,8 +394,8 @@ fn scheduleInform(lua: *Lua) !i32 {
 
 fn getParameterNamesGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .GetParameterNames => |*gpn| {
             allocator.free(gpn.parameter_path);
         },
@@ -406,17 +408,17 @@ fn getParameterNames(lua: *Lua) !i32 {
     const parameter_path = try lua.toString(1);
     const next_level = lua.toBoolean(2);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
     const duped_path = try allocator.dupe(u8, parameter_path);
     errdefer allocator.free(duped_path);
 
-    rpc.* = SoapBody{ .GetParameterNames = cwmpRPC.GetParameterNames{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .GetParameterNames = cwmpRPC.GetParameterNames{
         .parameter_path = duped_path,
         .next_level = next_level,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(getParameterNamesGc));
@@ -428,8 +430,8 @@ fn getParameterNames(lua: *Lua) !i32 {
 
 fn getParameterAttributesGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .GetParameterAttributes => |*gpa| {
             for (gpa.parameter_names.items) |item| allocator.free(item);
             gpa.parameter_names.deinit(allocator);
@@ -442,7 +444,7 @@ fn getParameterAttributesGc(lua: *Lua) i32 {
 fn getParameterAttributes(lua: *Lua) !i32 {
     const parameter = try lua.toString(1);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -455,7 +457,7 @@ fn getParameterAttributes(lua: *Lua) !i32 {
     errdefer allocator.free(duped);
     _ = try parameter_names.append(allocator, duped);
 
-    rpc.* = SoapBody{ .GetParameterAttributes = cwmpRPC.GetParameterAttributes{ .parameter_names = parameter_names } };
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .GetParameterAttributes = cwmpRPC.GetParameterAttributes{ .parameter_names = parameter_names } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(getParameterAttributesGc));
@@ -468,7 +470,7 @@ fn getParameterAttributes(lua: *Lua) !i32 {
 fn getParameterAttributesMulti(lua: *Lua) !i32 {
     if (!lua.isTable(1)) return error.ExpectedTable;
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -492,7 +494,7 @@ fn getParameterAttributesMulti(lua: *Lua) !i32 {
         lua.pop(1);
     }
 
-    rpc.* = SoapBody{ .GetParameterAttributes = cwmpRPC.GetParameterAttributes{ .parameter_names = parameter_names } };
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .GetParameterAttributes = cwmpRPC.GetParameterAttributes{ .parameter_names = parameter_names } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(getParameterAttributesGc));
@@ -504,8 +506,8 @@ fn getParameterAttributesMulti(lua: *Lua) !i32 {
 
 fn setParameterAttributesGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .SetParameterAttributes => |*spa| {
             for (spa.parameter_list.items) |*item| item.deinit(allocator);
             spa.parameter_list.deinit(allocator);
@@ -524,7 +526,7 @@ fn setParameterAttributes(lua: *Lua) !i32 {
     if (!lua.isTable(5)) return error.ExpectedTable;
     const parameter_key = try lua.toString(6);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -569,10 +571,10 @@ fn setParameterAttributes(lua: *Lua) !i32 {
         .access_list = access_list,
     });
 
-    rpc.* = SoapBody{ .SetParameterAttributes = cwmpRPC.SetParameterAttributes{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .SetParameterAttributes = cwmpRPC.SetParameterAttributes{
         .parameter_list = parameter_list,
         .parameter_key = duped_key,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(setParameterAttributesGc));
@@ -586,7 +588,7 @@ fn setParameterAttributesMulti(lua: *Lua) !i32 {
     if (!lua.isTable(1)) return error.ExpectedTable;
     const parameter_key = try lua.toString(2);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -679,10 +681,10 @@ fn setParameterAttributesMulti(lua: *Lua) !i32 {
         lua.pop(1); // pop attr table
     }
 
-    rpc.* = SoapBody{ .SetParameterAttributes = cwmpRPC.SetParameterAttributes{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .SetParameterAttributes = cwmpRPC.SetParameterAttributes{
         .parameter_list = parameter_list,
         .parameter_key = duped_key,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(setParameterAttributesGc));
@@ -694,8 +696,8 @@ fn setParameterAttributesMulti(lua: *Lua) !i32 {
 
 fn downloadGc(lua: *Lua) i32 {
     const allocator = lua.allocator();
-    const rpc = lua.toUserdata(SoapBody, 1) catch return 0;
-    switch (rpc.*) {
+    const rpc = lua.toUserdata(ExecutionRequest, 1) catch return 0;
+    switch (rpc.soap) {
         .Download => |*dl| {
             allocator.free(dl.command_key);
             allocator.free(dl.file_type);
@@ -723,7 +725,7 @@ fn download(lua: *Lua) !i32 {
     const success_url = try lua.toString(9);
     const failure_url = try lua.toString(10);
 
-    const rpc = lua.newUserdata(SoapBody);
+    const rpc = lua.newUserdata(ExecutionRequest);
     errdefer lua.pop(1);
 
     const allocator = lua.allocator();
@@ -745,7 +747,7 @@ fn download(lua: *Lua) !i32 {
     const duped_failure_url = try allocator.dupe(u8, failure_url);
     errdefer allocator.free(duped_failure_url);
 
-    rpc.* = SoapBody{ .Download = cwmpRPC.Download{
+    rpc.* = ExecutionRequest{ .soap = SoapBody{ .Download = cwmpRPC.Download{
         .command_key = duped_command_key,
         .file_type = duped_file_type,
         .url = duped_url,
@@ -756,7 +758,7 @@ fn download(lua: *Lua) !i32 {
         .delay_seconds = @intCast(delay_seconds),
         .success_url = duped_success_url,
         .failure_url = duped_failure_url,
-    } };
+    } } };
 
     lua.newTable();
     lua.pushFunction(zlua.wrap(downloadGc));
@@ -934,8 +936,8 @@ test "lua getParameterValues" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .GetParameterValues => |gpv| {
             try std.testing.expectEqualStrings("Internet.Gateway.", gpv.parameter_names.items[0]);
         },
@@ -956,8 +958,8 @@ test "lua setParameterValues" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .SetParameterValues => |spv| {
             try std.testing.expectEqualStrings("Device.ManagementServer.URL", spv.parameter_list.parameters.items[0].name);
             try std.testing.expectEqualStrings("http://acs.example.com", spv.parameter_list.parameters.items[0].value.content);
@@ -980,8 +982,8 @@ test "lua addObject" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .AddObject => |ao| {
             try std.testing.expectEqualStrings("InternetGatewayDevice.LANDevice.1.", ao.object_name);
             try std.testing.expectEqualStrings("add-key", ao.parameter_key);
@@ -1003,8 +1005,8 @@ test "lua getParameterValuesMulti" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .GetParameterValues => |gpv| {
             try std.testing.expectEqual(2, gpv.parameter_names.items.len);
             try std.testing.expectEqualStrings("Internet.Gateway.", gpv.parameter_names.items[0]);
@@ -1030,8 +1032,8 @@ test "lua setParameterValuesMulti" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .SetParameterValues => |spv| {
             try std.testing.expectEqual(2, spv.parameter_list.parameters.items.len);
             try std.testing.expectEqualStrings("Device.ManagementServer.URL", spv.parameter_list.parameters.items[0].name);
@@ -1057,8 +1059,8 @@ test "lua deleteObject" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .DeleteObject => |dobj| {
             try std.testing.expectEqualStrings("InternetGatewayDevice.WANDevice.1.", dobj.object_name);
             try std.testing.expectEqualStrings("del-key", dobj.parameter_key);
@@ -1319,8 +1321,8 @@ test "lua scheduleInform" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .ScheduleInform => |si| {
             try std.testing.expectEqualStrings("my-cmd", si.command_key);
             try std.testing.expectEqual(@as(u32, 60), si.delay_seconds);
@@ -1342,8 +1344,8 @@ test "lua getParameterNames" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .GetParameterNames => |gpn| {
             try std.testing.expectEqualStrings("Device.", gpn.parameter_path);
             try std.testing.expectEqual(true, gpn.next_level);
@@ -1365,8 +1367,8 @@ test "lua getParameterAttributes" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .GetParameterAttributes => |gpa| {
             try std.testing.expectEqual(1, gpa.parameter_names.items.len);
             try std.testing.expectEqualStrings("Device.A", gpa.parameter_names.items[0]);
@@ -1388,8 +1390,8 @@ test "lua getParameterAttributesMulti" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .GetParameterAttributes => |gpa| {
             try std.testing.expectEqual(2, gpa.parameter_names.items.len);
             try std.testing.expectEqualStrings("Device.A", gpa.parameter_names.items[0]);
@@ -1412,8 +1414,8 @@ test "lua setParameterAttributes" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .SetParameterAttributes => |spa| {
             try std.testing.expectEqual(1, spa.parameter_list.items.len);
             try std.testing.expectEqualStrings("Device.B", spa.parameter_list.items[0].name);
@@ -1444,8 +1446,8 @@ test "lua setParameterAttributesMulti" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .SetParameterAttributes => |spa| {
             try std.testing.expectEqual(2, spa.parameter_list.items.len);
             try std.testing.expectEqualStrings("Device.X", spa.parameter_list.items[0].name);
@@ -1579,8 +1581,8 @@ test "lua download" {
 
     _ = try thread.resumeThread(0);
 
-    const user_data = try thread.toUserdata(SoapBody, -1);
-    switch (user_data.*) {
+    const user_data = try thread.toUserdata(ExecutionRequest, -1);
+    switch (user_data.soap) {
         .Download => |dl| {
             try std.testing.expectEqualStrings("dl-key", dl.command_key);
             try std.testing.expectEqualStrings("1 Firmware Upgrade Image", dl.file_type);
