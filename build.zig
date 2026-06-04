@@ -113,6 +113,26 @@ pub fn build(b: *std.Build) void {
     lua_mod.addImport("soap", soap_mod);
     lua_mod.addImport("cwmp", cwmp_mod);
 
+
+
+    const parser_mod = b.createModule(.{
+        .root_source_file = b.path("src/parser.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const config_mod = b.createModule(.{
+        .root_source_file = b.path("src/config.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    config_mod.addImport("zlua", lua_dep.module("zlua"));
+    config_mod.addImport("soap", soap_mod);
+    config_mod.addImport("cwmp", cwmp_mod);
+    config_mod.addImport("lua", lua_mod);
+    config_mod.addImport("parser", parser_mod);
+
     exe.root_module.addImport("cwmp", cwmp_mod);
     exe.root_module.addImport("soap", soap_mod);
     exe.root_module.addImport("lua", lua_mod);
@@ -164,10 +184,11 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "zlua", .module = lua_dep.module("zlua") },
-                .{ .name = "soap", .module = soap_mod },
-                .{ .name = "cwmp", .module = cwmp_mod },
-                .{ .name = "lua", .module = lua_mod },
+               // .{ .name = "zlua", .module = lua_dep.module("zlua") },
+               // .{ .name = "soap", .module = soap_mod },
+               // .{ .name = "cwmp", .module = cwmp_mod },
+               // .{ .name = "lua", .module = lua_mod },
+               .{ .name = "parser", .module = parser_mod },
             },
         }),
     });
@@ -234,6 +255,17 @@ pub fn build(b: *std.Build) void {
     });
     const run_lua_tests = b.addRunArtifact(lua_tests);
 
+
+    const config_tests = b.addTest(.{
+        .root_module = config_mod,
+    });
+    const run_config_tests = b.addRunArtifact(config_tests);
+
+
+    const parser_tests = b.addTest(.{
+        .root_module = parser_mod,
+    });
+    const run_parser_tests = b.addRunArtifact(parser_tests);
     // A top level step for running all tests. dependOn can be called multiple
     // times and since the two run steps do not depend on one another, this will
     // make the two of them run in parallel.
@@ -241,6 +273,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_mod_tests.step);
     test_step.dependOn(&run_exe_tests.step);
     test_step.dependOn(&run_lua_tests.step);
+    test_step.dependOn(&run_config_tests.step);
+    test_step.dependOn(&run_parser_tests.step);
 
     // Just like flags, top level steps are also listed in the `--help` menu.
     //

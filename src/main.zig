@@ -690,6 +690,9 @@ test "deserialize body - Inform cwmp 1.0" {
             try std.testing.expectEqual(@as(usize, 1), rpc.event_list.events.items.len);
             try std.testing.expectEqualStrings("1 BOOT", rpc.event_list.events.items[0].event_code);
             try std.testing.expectEqual(@as(u32, 0), rpc.retry_count);
+            try std.testing.expectEqualStrings("Device.DeviceInfo.Manufacturer", rpc.parameter_list.parameters.items[0].name);
+            try std.testing.expectEqualStrings("TestMfg", rpc.parameter_list.parameters.items[0].value.content);
+            try std.testing.expectEqualStrings("xsd:string", rpc.parameter_list.parameters.items[0].value.type.?);
         },
         else => return error.UnexpectedBody,
     }
