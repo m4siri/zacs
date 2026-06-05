@@ -105,7 +105,16 @@ pub const cwmpModel = struct {
 };
 
 pub const cwmpRPC = struct {
-    pub const GetParameterValues = struct { parameter_names: std.ArrayList([]const u8) };
+    pub const GetParameterValues = struct {
+        parameter_names: std.ArrayList([]const u8),
+
+        pub fn deinit(self: *GetParameterValues, allocator: std.mem.Allocator) void {
+            for (self.parameter_names.items) |item| {
+                allocator.free(item);
+            }
+            self.parameter_names.deinit(allocator);
+        }
+    };
     pub const GetRPCMethodsResponse = struct { method_list: std.ArrayList([]const u8) };
     pub const GetParameterValuesResponse = struct { parameter_list: cwmpModel.ParameterList };
     pub const SetParameterValues = struct { parameter_list: cwmpModel.ParameterList, parameter_key: []const u8 };

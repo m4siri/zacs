@@ -1,22 +1,33 @@
 const std = @import("std");
-const Lua = @import("lua");
+const zlua = @import("zlua");
 
 pub fn main(_: std.process.Init) !void {
     const allocator = std.heap.page_allocator;
-    const vm = try Lua.initLua(allocator);
-    defer vm.deinit();
+    var lua = try zlua.Lua.init(allocator);
+    defer lua.deinit();
+    lua.openBase();
+    lua.openLibs();
 
-    _ = vm.doString(
-        \\ local cjson = require("cjson")
-        \\ local tlocal = require("test")
-        \\ local ttmp = require("tmp")
-        \\ print(cjson.encode({ key = "value"}))
-        \\ tlocal.hello()
-        \\ ttmp.hello()
-    ) catch |err| {
-        // Push the last Lua error string onto the stack and read it
-        const msg = vm.toString(-1) catch "unknown error";
-        std.debug.print("Lua error: {s}\n", .{msg});
-        return err;
-    };
+    var bytes: std.Io.Writer.Allocating = .init(allocator);
+    defer bytes.deinit();
+
+    lua.pushClosure(zlua.wrap(myLuaFunction), 1);
+    lua.setGlobal("myLuaFunction");
+    lua.pushLightUserdata(&bytes.writer);
+
+    try lua.doString(
+        \\myLuaFunction("hello")
+    );
+
+    const result = try bytes.toOwnedSlice();
+    std.debug.print("result: {s}\n", .{result});
+    allocator.free(result);
+}
+
+fn myLuaFunction(L: *zlua.Lua) c_int {
+    const writer = L.toUserdata(std.Io.Writer, zlua.Lua.upvalueIndex(1)) catch return 0;
+
+    writer.print("Hello from Lua closure!\n", .{}) catch {};
+
+    return 0; // no return values
 }

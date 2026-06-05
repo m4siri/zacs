@@ -64,22 +64,22 @@ INFORM_XML = """<?xml version="1.0" encoding="UTF-8"?>
   </soap:Body>
 </soap:Envelope>"""
 
-GPN_RESPONSE_XML = """<?xml version="1.0" encoding="UTF-8"?>
-<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/" xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
+GPV_RESPONSE_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:cwmp="urn:dslforum-org:cwmp-1-2">
   <soap:Header/>
   <soap:Body>
-    <cwmp:GetParameterNamesResponse>
-      <ParameterList soapenc:arrayType="cwmp:ParameterInfoStruct[2]">
-        <ParameterInfoStruct>
-          <Name>Device.IP.Interface.1</Name>
-          <Writable>1</Writable>
-        </ParameterInfoStruct>
-        <ParameterInfoStruct>
-          <Name>Device.IP.Interface.2</Name>
-          <Writable>0</Writable>
-        </ParameterInfoStruct>
+    <cwmp:GetParameterValuesResponse>
+      <ParameterList soapenc:arrayType="cwmp:ParameterValueStruct[2]">
+        <ParameterValueStruct>
+          <Name>Device.IP.Interface.1.Name</Name>
+          <Value xsi:type="xsd:string">eth0</Value>
+        </ParameterValueStruct>
+        <ParameterValueStruct>
+          <Name>Device.IP.Interface.1.Enable</Name>
+          <Value xsi:type="xsd:boolean">true</Value>
+        </ParameterValueStruct>
       </ParameterList>
-    </cwmp:GetParameterNamesResponse>
+    </cwmp:GetParameterValuesResponse>
   </soap:Body>
 </soap:Envelope>"""
 
@@ -105,16 +105,16 @@ def main():
     send(sock, make_request(""))
     recv(sock)
 
-    # 3. CPE sends GetParameterNamesResponse
-    send(sock, make_request(GPN_RESPONSE_XML))
+    # 3. CPE sends GetParameterValuesResponse
+    send(sock, make_request(GPV_RESPONSE_XML))
     recv(sock)
 
-    # 2. CPE sends empty POST to signal readiness
+    # 4. CPE sends empty POST to signal readiness
     send(sock, make_request(""))
     recv(sock)
 
-    # 3. CPE sends another GetParameterNamesResponse
-    send(sock, make_request(GPN_RESPONSE_XML))
+    # 5. CPE sends another GetParameterValuesResponse
+    send(sock, make_request(GPV_RESPONSE_XML))
     recv(sock)
 
     print(">>> Closing connection.")

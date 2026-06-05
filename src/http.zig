@@ -16,31 +16,9 @@ const SessionState = struct {
 };
 
 fn handleStream(io: std.Io, stream: std.Io.net.Stream) void {
+    // TODO, close stream ?
     _ = innerHandle(io, stream) catch {
         std.debug.print("Failed inner handle", .{});
-    };
-}
-
-fn sendSoapResponse(req: *std.http.Server.Request, allocator: std.mem.Allocator, body: soap.SoapBody, version: ?cwmp.Version) void {
-    const env: soap.Envelope = .{
-        .body = body,
-        .cwmp_version = version,
-        .headers = .empty,
-        .allocator = allocator,
-    };
-
-    var bytes: std.Io.Writer.Allocating = .init(allocator);
-    defer bytes.deinit();
-    var xml_writer: xml.Writer = .init(allocator, &bytes.writer, .{});
-    defer xml_writer.deinit();
-
-    soap.serializeSoapEnvelope(&xml_writer, env) catch |err| {
-        log.err("failed to serialize envelope: {}", .{err});
-        return;
-    };
-
-    req.respond(bytes.written(), .{ .status = .ok }) catch |err| {
-        log.err("failed to respond: {}", .{err});
     };
 }
 
@@ -105,35 +83,6 @@ fn innerHandle(io: std.Io, stream: std.Io.net.Stream) !void {
 
     var http_server = std.http.Server.init(&reader.interface, &writer.interface);
 
-    var vm = lua.initLua(allocator) catch {
-        std.debug.print("Failed to initialize luajit.", .{});
-        return;
-    };
-    defer vm.deinit();
-
-    // We want to have control over the execution that takes
-    // place inside lua, i.e yield the control over to zig on
-    // certain function invocation. Returning control over to zig
-    //  is possible by executing the script inside a lua thread.
-    const thread = vm.newThread();
-
-    const script =
-        \\ local response, err = getParameterNames("Device.", true)
-        \\     for i, v in ipairs(response) do
-        \\         print("FIRST  [" .. i .. "] " .. v.name .. " writable=" .. tostring(v.writable))
-        \\     end
-        \\ local response, err = getParameterNames("Device.", true)
-        \\     for i, v in ipairs(response) do
-        \\         print("SECOND  [" .. i .. "] " .. v.name .. " writable=" .. tostring(v.writable))
-        \\     end
-    ;
-
-    // this does not start execution.
-    thread.loadString(script) catch {
-        std.debug.print("Failed to load string.", .{});
-        return;
-    };
-
     // this state ensures that CPE has sent a Inform before transaction begins
     // we also hold the session id and cwmp version which we will use throughout the lifetime
     // of this TCP connection.
@@ -168,78 +117,44 @@ fn innerHandle(io: std.Io, stream: std.Io.net.Stream) !void {
         .InformResponse = .{ .max_envelopes = 1 },
     }, session.negotiated_version);
 
+    const vm = try lua.initLua(allocator, &http_server, &session.negotiated_version.?);
 
-    // we can start provisioning now that session has been initialized.
-    var status = thread.resumeThread(0) catch {
-        std.debug.print("Failed to resume thread.", .{});
+    try vm.doString(
+        \\ local response, err = getParameterValues("hehe")
+        \\ if response then
+        \\   for i, param in ipairs(response) do
+        \\     print(param.name, param.value)
+        \\   end
+        \\ end
+        \\ print(err)
+        \\ local response, err = getParameterValues("hehe")
+        \\ print("finished provisioning") 
+    );
+
+    // TODO: respond empty after provisioning is done
+}
+
+fn sendSoapResponse(req: *std.http.Server.Request, allocator: std.mem.Allocator, body: soap.SoapBody, version: ?cwmp.Version) void {
+    const env: soap.Envelope = .{
+        .body = body,
+        .cwmp_version = version,
+        .headers = .empty,
+        .allocator = allocator,
+    };
+
+    var bytes: std.Io.Writer.Allocating = .init(allocator);
+    defer bytes.deinit();
+    var xml_writer: xml.Writer = .init(allocator, &bytes.writer, .{});
+    defer xml_writer.deinit();
+
+    soap.serializeSoapEnvelope(&xml_writer, env) catch |err| {
+        log.err("failed to serialize envelope: {}", .{err});
         return;
     };
 
-    if (status != .yield) return;
-
-    provision: while (status == .yield) {
-        // Wait for the CPE's empty POST signaling readiness for the next RPC.
-        // TODO : i can't find anything about this on the broadband spec
-        // need test this with huawei, nokia & zte for confirmation
-        var next_req = http_server.receiveHead() catch |err| switch (err) {
-            error.HttpConnectionClosing => return,
-            else => return,
-        };
-
-        // lua coroutine must only yield ExecutionRequest (a CWMP RPC to send or request for IO i.e HTTP request in the future).
-        if (thread.typeOf(-1) != zlua.LuaType.userdata) {
-            log.err("unexpected yield type", .{});
-            return;
-        }
-
-        const exec_req = thread.toUserdata(lua.ExecutionRequest, -1) catch {
-            log.err("failed to get userdata", .{});
-            return;
-        };
-        const rpc_body = switch (exec_req.*) {
-            .soap => |rpc| rpc,
-        };
-
-        sendSoapResponse(&next_req, allocator, rpc_body, session.negotiated_version);
-
-        // here we received post request from CPE which carries the RPC response (ik i was confused too).
-        var cpe_req = http_server.receiveHead() catch |err| switch (err) {
-            error.HttpConnectionClosing => return,
-            else => return,
-        };
-
-        var cpe_buffer: [16384]u8 = undefined;
-        const cpe_body_reader = http_server.reader.bodyReader(&cpe_buffer, cpe_req.head.transfer_encoding, cpe_req.head.content_length);
-        var cpe_envelope = soap.deserializeSoapEnvelope(allocator, cpe_body_reader) catch |err| {
-            log.err("failed to deserialize CPE response: {}", .{err});
-            break :provision;
-        };
-        defer cpe_envelope.deinit();
-
-        // pushing the CPE's response onto the Lua thread's stack ( we don't run anything on the main stack )
-        var n_results: i32 = 0;
-        if (cpe_envelope.body) |body| {
-            n_results = switch (body) {
-                .Fault => lua.pushError(thread, body),
-                else => lua.pushResult(thread, body) catch {
-                    log.err("failed to push result to lua", .{});
-                    break :provision;
-                },
-            };
-        }
-
-        // resume the Lua thread with the CPE's response so it can continue.
-        status = thread.resumeThread(n_results) catch {
-            log.err("failed to resume thread", .{});
-            break :provision;
-        };
-
-        // If Lua finished (no more RPCs to send), respond to the CPE's
-        // last POST with an empty body to signal session end.
-        if (status != .yield) {
-            cpe_req.respond("", .{ .status = .ok }) catch {};
-        }
-    }
+    req.respond(bytes.written(), .{ .status = .ok }) catch |err| {
+        log.err("failed to respond: {}", .{err});
+    };
 }
 
 pub fn startServer(io: std.Io) !void {

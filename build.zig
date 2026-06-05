@@ -112,6 +112,7 @@ pub fn build(b: *std.Build) void {
     lua_mod.addImport("zlua", lua_dep.module("zlua"));
     lua_mod.addImport("soap", soap_mod);
     lua_mod.addImport("cwmp", cwmp_mod);
+    lua_mod.addImport("xml", xml.module("xml"));
 
     const parser_mod = b.createModule(.{
         .root_source_file = b.path("src/parser.zig"),
