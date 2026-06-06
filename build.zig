@@ -86,7 +86,7 @@ pub fn build(b: *std.Build) void {
     const xml = b.dependency("zig-xml", .{ .target = target, .optimize = optimize });
     exe.root_module.addImport("xml", xml.module("xml"));
 
-    const lua_dep = b.dependency("zlua", .{ .target = target, .optimize = optimize, .lang = .luajit });
+    const lua_dep = b.dependency("zlua", .{ .target = target, .optimize = optimize, .lang = .lua51 });
     exe.root_module.addImport("zlua", lua_dep.module("zlua"));
 
     const cwmp_mod = b.createModule(.{

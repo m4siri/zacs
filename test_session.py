@@ -17,7 +17,7 @@ def send(sock: socket.socket, data: bytes) -> None:
     sock.sendall(data)
 
 def recv(sock: socket.socket) -> bytes:
-    sock.settimeout(1.0)
+    sock.settimeout(0.01)
     data = b""
     while True:
         try:

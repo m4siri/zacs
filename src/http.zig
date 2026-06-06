@@ -17,8 +17,8 @@ const SessionState = struct {
 
 fn handleStream(io: std.Io, stream: std.Io.net.Stream) void {
     // TODO, close stream ?
-    _ = innerHandle(io, stream) catch {
-        std.debug.print("Failed inner handle", .{});
+    innerHandle(io, stream) catch |err| {
+        log.err("failed to handle client connection: {}", .{err});
     };
 }
 
@@ -90,7 +90,10 @@ fn innerHandle(io: std.Io, stream: std.Io.net.Stream) !void {
 
     var req = http_server.receiveHead() catch |err| switch (err) {
         error.HttpConnectionClosing => return,
-        else => return,
+        else => {
+            log.err("failed to receive initial HTTP request: {}", .{err});
+            return err;
+        },
     };
 
     var buffer: [16384]u8 = undefined;
@@ -119,17 +122,26 @@ fn innerHandle(io: std.Io, stream: std.Io.net.Stream) !void {
 
     const vm = try lua.initLua(allocator, &http_server, &session.negotiated_version.?);
 
-    try vm.doString(
+    vm.doString(
+        \\ local json = require("cjson")
+        \\ local response, err = getParameterValuesMulti({"Internet.Gateway.", "Device.A."})
+        \\ if response then
+        \\   for i, param in ipairs(response) do
+        \\     print(param.name, param.value)
+        \\   end
+        \\ end
+        \\ print(json.encode(response))
         \\ local response, err = getParameterValues("hehe")
         \\ if response then
         \\   for i, param in ipairs(response) do
         \\     print(param.name, param.value)
         \\   end
         \\ end
-        \\ print(err)
-        \\ local response, err = getParameterValues("hehe")
         \\ print("finished provisioning") 
-    );
+    ) catch |err| {
+        const err_msg = vm.toString(vm.getTop()) catch "unknown error";
+        log.err("Lua execution failed: {} - {s}", .{ err, err_msg });
+    };
 
     // TODO: respond empty after provisioning is done
 }

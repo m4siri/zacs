@@ -57,6 +57,88 @@ pub const SoapBody = union(enum) {
     Fault: SoapFault,
 };
 
+pub fn deinitSoapBody(body: *SoapBody, allocator: std.mem.Allocator) void {
+    switch (body.*) {
+        .GetRPCMethodsResponse => |*rpc| {
+            for (rpc.method_list.items) |item| {
+                allocator.free(item);
+            }
+            rpc.method_list.deinit(allocator);
+        },
+        .GetRPCMethods => {},
+        .GetParameterValues => |*rpc| {
+            rpc.deinit(allocator);
+        },
+        .GetParameterValuesResponse => |*rpc| {
+            rpc.parameter_list.deinit(allocator);
+        },
+        .SetParameterValues => |*rpc| {
+            rpc.parameter_list.deinit(allocator);
+            allocator.free(rpc.parameter_key);
+        },
+        .SetParameterValuesResponse => {},
+        .AddObject => |*rpc| {
+            allocator.free(rpc.object_name);
+            allocator.free(rpc.parameter_key);
+        },
+        .AddObjectResponse => {},
+        .DeleteObject => |*rpc| {
+            allocator.free(rpc.object_name);
+            allocator.free(rpc.parameter_key);
+        },
+        .DeleteObjectResponse => {},
+        .Inform => |*rpc| {
+            rpc.device_id.deinit(allocator);
+            rpc.event_list.deinit(allocator);
+            allocator.free(rpc.current_time);
+            rpc.parameter_list.deinit(allocator);
+        },
+        .InformResponse => {},
+        .ScheduleInform => |*rpc| {
+            allocator.free(rpc.command_key);
+        },
+        .ScheduleInformResponse => {},
+        .SetParameterAttributes => |*rpc| {
+            for (rpc.parameter_list.items) |*item| item.deinit(allocator);
+            rpc.parameter_list.deinit(allocator);
+            allocator.free(rpc.parameter_key);
+        },
+        .SetParameterAttributesResponse => {},
+        .GetParameterNames => |*rpc| {
+            allocator.free(rpc.parameter_path);
+        },
+        .GetParameterNamesResponse => |*rpc| {
+            for (rpc.parameter_list.items) |*item| item.deinit(allocator);
+            rpc.parameter_list.deinit(allocator);
+        },
+        .GetParameterAttributes => |*rpc| {
+            for (rpc.parameter_names.items) |item| allocator.free(item);
+            rpc.parameter_names.deinit(allocator);
+        },
+        .GetParameterAttributesResponse => |*rpc| {
+            for (rpc.parameter_list.items) |*item| item.deinit(allocator);
+            rpc.parameter_list.deinit(allocator);
+        },
+        .Download => |*rpc| {
+            allocator.free(rpc.command_key);
+            allocator.free(rpc.file_type);
+            allocator.free(rpc.url);
+            allocator.free(rpc.username);
+            allocator.free(rpc.password);
+            allocator.free(rpc.target_file_name);
+            allocator.free(rpc.success_url);
+            allocator.free(rpc.failure_url);
+        },
+        .DownloadResponse => |*rpc| {
+            allocator.free(rpc.start_time);
+            allocator.free(rpc.complete_time);
+        },
+        .Fault => |*fault| {
+            fault.deinit(allocator);
+        },
+    }
+}
+
 pub const Envelope = struct {
     allocator: std.mem.Allocator,
     cwmp_version: ?cwmp.Version,
@@ -76,83 +158,7 @@ pub const Envelope = struct {
             }
         }
         if (self.body) |*body| {
-            switch (body.*) {
-                .GetRPCMethodsResponse => |*rpc| {
-                    for (rpc.method_list.items) |item| {
-                        self.allocator.free(item);
-                    }
-                    rpc.method_list.deinit(self.allocator);
-                },
-                .GetRPCMethods => {},
-                .GetParameterValuesResponse => |*rpc| {
-                    rpc.parameter_list.deinit(self.allocator);
-                },
-                .SetParameterValues => |*rpc| {
-                    rpc.parameter_list.deinit(self.allocator);
-                    self.allocator.free(rpc.parameter_key);
-                },
-                .SetParameterValuesResponse => {},
-                .AddObject => |*rpc| {
-                    self.allocator.free(rpc.object_name);
-                    self.allocator.free(rpc.parameter_key);
-                },
-                .AddObjectResponse => {},
-                .DeleteObject => |*rpc| {
-                    self.allocator.free(rpc.object_name);
-                    self.allocator.free(rpc.parameter_key);
-                },
-                .DeleteObjectResponse => {},
-                .Inform => |*rpc| {
-                    rpc.device_id.deinit(self.allocator);
-                    rpc.event_list.deinit(self.allocator);
-                    self.allocator.free(rpc.current_time);
-                    rpc.parameter_list.deinit(self.allocator);
-                },
-                .InformResponse => {},
-                .ScheduleInform => |*rpc| {
-                    self.allocator.free(rpc.command_key);
-                },
-                .ScheduleInformResponse => {},
-                .SetParameterAttributes => |*rpc| {
-                    for (rpc.parameter_list.items) |*item| item.deinit(self.allocator);
-                    rpc.parameter_list.deinit(self.allocator);
-                    self.allocator.free(rpc.parameter_key);
-                },
-                .SetParameterAttributesResponse => {},
-                .GetParameterNames => |*rpc| {
-                    self.allocator.free(rpc.parameter_path);
-                },
-                .GetParameterNamesResponse => |*rpc| {
-                    for (rpc.parameter_list.items) |*item| item.deinit(self.allocator);
-                    rpc.parameter_list.deinit(self.allocator);
-                },
-                .GetParameterAttributes => |*rpc| {
-                    for (rpc.parameter_names.items) |item| self.allocator.free(item);
-                    rpc.parameter_names.deinit(self.allocator);
-                },
-                .GetParameterAttributesResponse => |*rpc| {
-                    for (rpc.parameter_list.items) |*item| item.deinit(self.allocator);
-                    rpc.parameter_list.deinit(self.allocator);
-                },
-                .Download => |*rpc| {
-                    self.allocator.free(rpc.command_key);
-                    self.allocator.free(rpc.file_type);
-                    self.allocator.free(rpc.url);
-                    self.allocator.free(rpc.username);
-                    self.allocator.free(rpc.password);
-                    self.allocator.free(rpc.target_file_name);
-                    self.allocator.free(rpc.success_url);
-                    self.allocator.free(rpc.failure_url);
-                },
-                .DownloadResponse => |*rpc| {
-                    self.allocator.free(rpc.start_time);
-                    self.allocator.free(rpc.complete_time);
-                },
-                .Fault => |*fault| {
-                    fault.deinit(self.allocator);
-                },
-                else => {},
-            }
+            deinitSoapBody(body, self.allocator);
         }
         self.headers.deinit(self.allocator);
     }

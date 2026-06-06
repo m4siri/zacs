@@ -6,8 +6,7 @@ const lua = @import("lua");
 
 const Lua = zlua.Lua;
 
-pub fn main(_: std.process.Init) !void {
-}
+pub fn main(_: std.process.Init) !void {}
 //pub fn main(init: std.process.Init) !void {
 //    const allocator = std.heap.page_allocator;
 //    const stdout = std.Io.File.stdout();
@@ -20,7 +19,7 @@ pub fn main(_: std.process.Init) !void {
 //
 //    const script =
 //        \\ print("=== Lua script start ===")
-//        \\ 
+//        \\
 //        \\ local vals, err = getParameterValues("InternetGatewayDevice.DeviceInfo.SerialNumber")
 //        \\ if err then
 //        \\     print("GPV failed: " .. err)
@@ -29,7 +28,7 @@ pub fn main(_: std.process.Init) !void {
 //        \\         print("  [" .. i .. "] " .. v.name .. " = " .. v.value .. " (type: " .. tostring(v.type) .. ")")
 //        \\     end
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local vals2, err2 = getParameterValuesMulti({"Device.A.", "Device.B."})
 //        \\ if err2 then
 //        \\     print("GPVM failed: " .. err2)
@@ -38,7 +37,7 @@ pub fn main(_: std.process.Init) !void {
 //        \\         print("  [" .. i .. "] " .. v.name .. " = " .. v.value)
 //        \\     end
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local status, err3 = setParameterValues("InternetGatewayDevice.ManagementServer.URL", "http://acs.example.com", "my-key")
 //        \\ if err3 then
 //        \\     print("SPV failed: " .. err3.error_message)
@@ -51,7 +50,7 @@ pub fn main(_: std.process.Init) !void {
 //        \\ else
 //        \\     print("SPV status: " .. status)
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local status2, err4 = setParameterValuesMulti({
 //        \\     {"Device.X", "val1"},
 //        \\     {"Device.Y", "val2"}
@@ -62,7 +61,7 @@ pub fn main(_: std.process.Init) !void {
 //        \\ else
 //        \\     print("SPVM status: " .. status2)
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local result, err5 = addObject("InternetGatewayDevice.WANDevice.1.WANConnectionDevice.", "add-key")
 //        \\ if err5 then
 //        \\     print("AO failed: " .. err5.error_message)
@@ -73,21 +72,21 @@ pub fn main(_: std.process.Init) !void {
 //        \\ else
 //        \\     print("AO instance: " .. result.instance_number .. " status: " .. result.status)
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local status3, err6 = deleteObject("InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.", "del-key")
 //        \\ if err6 then
 //        \\     print("DO failed: " .. err6)
 //        \\ else
 //        \\     print("DO status: " .. status3)
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local si_result, err7 = scheduleInform("my-cmd", 60)
 //        \\ if err7 then
 //        \\     print("SI failed: " .. err7)
 //        \\ else
 //        \\     print("SI result: OK")
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local gpn_result, err8 = getParameterNames("Device.", true)
 //        \\ if err8 then
 //        \\     print("GPN failed: " .. err8)
@@ -96,7 +95,7 @@ pub fn main(_: std.process.Init) !void {
 //        \\         print("  [" .. i .. "] " .. v.name .. " writable=" .. tostring(v.writable))
 //        \\     end
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local gpa_result, err9 = getParameterAttributes("Device.A")
 //        \\ if err9 then
 //        \\     print("GPA failed: " .. err9)
@@ -105,21 +104,21 @@ pub fn main(_: std.process.Init) !void {
 //        \\         print("  [" .. i .. "] " .. v.name .. " notification=" .. v.notification)
 //        \\     end
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local spa_status, err10 = setParameterAttributes("Device.B", true, 1, true, {"Subscriber"}, "spa-key")
 //        \\ if err10 then
 //        \\     print("SPA failed: " .. err10)
 //        \\ else
 //        \\     print("SPA status: " .. spa_status)
 //        \\ end
-//        \\ 
+//        \\
 //        \\ local dl_result, err11 = download("dl-key", "1 Firmware Upgrade Image", "http://example.com/fw.bin", "admin", "pass", 1024, "fw.bin", 10, "http://ok", "http://fail")
 //        \\ if err11 then
 //        \\     print("DL failed: " .. err11)
 //        \\ else
 //        \\     print("DL status: " .. dl_result.status .. " start: " .. dl_result.start_time .. " complete: " .. dl_result.complete_time)
 //        \\ end
-//        \\ 
+//        \\
 //        \\ print("=== Lua script done ===")
 //    ;
 //
