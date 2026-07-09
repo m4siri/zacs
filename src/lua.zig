@@ -91,7 +91,7 @@ fn setup_paths(lua: *Lua) void {
     _ = lua.pushString("/Users/siri/zacs/?.lua;/tmp/?.lua;;");
     _ = lua.setField(-2, "path");
 
-    _ = lua.pushString("/nix/store/78cinyr911h6k48hzl7c1yb84780zdwz-profile/lib/lua/5.1/?.so;;");
+    _ = lua.pushString(";/nix/store/78cinyr911h6k48hzl7c1yb84780zdwz-profile/lib/lua/5.1/?.so;;");
     _ = lua.setField(-2, "cpath");
 
     lua.pop(1);
@@ -130,8 +130,9 @@ fn expectedResponseTag(request_tag: std.meta.Tag(soap.SoapBody)) ?std.meta.Tag(s
     };
 }
 
-// this first waits until a http request is received i.e CPE signaling for readiness by sending a empty post reqeust.
 fn call(lua: *Lua, allocator: std.mem.Allocator, rpc_body: soap.SoapBody, version: cwmp.Version, http_server: *std.http.Server) !i32 {
+    // IMPORTANT this first waits until a http request is received i.e CPE signaling for readiness by sending a empty post reqeust.
+    // better that we wrap a timeout outside of this
     var next_req = http_server.receiveHead() catch return pushErrorMessage(lua, "failed to receive HTTP request");
     sendSoapResponse(&next_req, allocator, rpc_body, version) catch return pushErrorMessage(lua, "failed to send SOAP response");
 
@@ -169,14 +170,18 @@ fn rpcFn(comptime buildFn: fn (*Lua, std.mem.Allocator) anyerror!soap.SoapBody) 
     return struct {
         pub fn invoke(lua: *Lua) !c_int {
             const allocator = lua.allocator();
-            const http_server = lua.toUserdata(std.http.Server, zlua.Lua.upvalueIndex(1)) catch return pushErrorMessage(lua, "failed to get std.http.Server upvalue");
+            const http_server = lua.toUserdata(
+                std.http.Server,
+                zlua.Lua.upvalueIndex(1),
+            ) catch return pushErrorMessage(lua, "failed to get std.http.Server upvalue");
+
             const version = lua.toUserdata(cwmp.Version, zlua.Lua.upvalueIndex(2)) catch return pushErrorMessage(lua, "failed to get cwmp version upvalue");
 
             var soap_body = buildFn(lua, allocator) catch {
                 // TODO error message is ambiguous
                 return pushErrorMessage(lua, "failed building the requested object");
             };
-            defer soap.deinitSoapBody(&soap_body,allocator);
+            defer soap.deinitSoapBody(&soap_body, allocator);
 
             const result = call(lua, allocator, soap_body, version.*, http_server) catch |err| {
                 log.err("call failed: {}", .{err});

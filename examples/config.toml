@@ -1,11 +1,11 @@
-[[script]]
+[[scripts]]
 name = "non-alcl-devices"
 priority = 100
 path = "/etc/zacs/modules/sync.lua"
 # evaluated based on values available on the Inform RPC is used.
 pre-condition = """
   all(
-    eq(Event.EventCode, "0 BOOTSTRAP")
+    eq(Event.EventCode, "0 BOOTSTRAP"),
     not(startsWith(DeviceId.SerialNumber,"ALCL"))
    )
 """
@@ -15,7 +15,8 @@ condition = """
     eq(InternetGatewayDevice.DeviceInfo.SoftwareVersion,"12345678"),
     any(
       contains(InternetGatewayDevice.DeviceInfo.ProductClass,"GLM"),
-      endsWith(InternetGatewayDevice.DeviceInfo.SerialNumber,"78"),
+      endsWith(InternetGatewayDevice.DeviceInfo.SerialNumber,"78")
     )
   )
-“”“
+"""
+

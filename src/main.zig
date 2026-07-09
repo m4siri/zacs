@@ -7,10 +7,20 @@ const zacs = @import("zacs");
 const soap = @import("soap");
 const cwmp = @import("cwmp");
 const http = @import("http");
+const toml = @import("toml");
+const config = @import("config.zig");
 
 const Lua = zlua.Lua;
 
 pub fn main(init: std.process.Init) !void {
+    var parser = toml.Parser(config.Config).init(init.gpa);
+    defer parser.deinit();
+
+    var result = try parser.parseFile(init.io, "./examples/config.toml");
+    defer result.deinit();
+
+    std.debug.print("{s}", .{result.value.scripts[0].condition});
+
     _ = try http.startServer(init.io);
 }
 

@@ -83,6 +83,9 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
+    const toml = b.dependency("toml", .{ .target = target, .optimize = optimize });
+    exe.root_module.addImport("toml", toml.module("toml"));
+
     const xml = b.dependency("zig-xml", .{ .target = target, .optimize = optimize });
     exe.root_module.addImport("xml", xml.module("xml"));
 
@@ -124,13 +127,17 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/config.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+//            .{ .name = "zlua", .module = lua_dep.module("zlua") }
+            .{ .name = "toml", .module = toml.module("toml") },
+            .{ .name = "parser", .module = parser_mod },
+        }
     });
 
-    config_mod.addImport("zlua", lua_dep.module("zlua"));
-    config_mod.addImport("soap", soap_mod);
-    config_mod.addImport("cwmp", cwmp_mod);
-    config_mod.addImport("lua", lua_mod);
-    config_mod.addImport("parser", parser_mod);
+ //   config_mod.addImport("zlua", );
+ //   config_mod.addImport("soap", soap_mod);
+ //   config_mod.addImport("cwmp", cwmp_mod);
+ //   config_mod.addImport("lua", lua_mod);
 
     const http_mod = b.createModule(.{
         .root_source_file = b.path("src/http.zig"),

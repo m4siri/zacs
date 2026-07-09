@@ -143,7 +143,7 @@ fn innerHandle(io: std.Io, stream: std.Io.net.Stream) !void {
         log.err("Lua execution failed: {} - {s}", .{ err, err_msg });
     };
 
-    // TODO: respond empty after provisioning is done
+    req.respond("", .{ .status = .no_content }) catch {};
 }
 
 fn sendSoapResponse(req: *std.http.Server.Request, allocator: std.mem.Allocator, body: soap.SoapBody, version: ?cwmp.Version) void {
